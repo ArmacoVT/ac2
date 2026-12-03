@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=529"></script>
+<script src="../config.js?v=530"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=529"></script>
+<script src="../db.js?v=530"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -2256,7 +2256,9 @@ async function bioLogin(){
     const c=await b.getCredentials({server:BIO_SERVER});
     if(!c||!c.username){toast(tr('bioNone'));return;}
     const {error}=await DB.signIn(c.username,c.password);
-    if(error){toast(lang==='bg'?'Влез веднъж с парола — Face ID ще се опресни':'Sign in once with your password — Face ID will refresh');return;}
+    if(error){ // запазената парола вече не важи (сменена е) → махаме я, за да не се опитва пак; след вход с новата се записва наново
+      if(/invalid/i.test(String(error.message||''))){ try{await b.deleteCredentials({server:BIO_SERVER});}catch(_){} try{localStorage.removeItem('acac_bio');}catch(_){} route(); }
+      toast(lang==='bg'?'Паролата е сменена — влезте веднъж с новата парола и Face ID ще работи пак.':'Your password has changed — sign in once with the new password and Face ID will work again.');return;}
     user=await DB.getUser();
     if(!user){toast(lang==='bg'?'Влез наново':'Sign in again');return;}
     saved=await DB.listSaved();EVENTS=await DB.listEvents();
@@ -2503,7 +2505,12 @@ async function doAuth(){
       if(error){toast(error.message);return;}
     }else{
       const {error}=await DB.signIn(email,pass);
-      if(error){toast((lang==='bg'?'Грешка: ':'Error: ')+error.message);return;}
+      if(error){ const m=String(error.message||'');
+        if(/invalid login|invalid_credentials|invalid email or password/i.test(m)){ loginHelp(); return; }
+        if(/not confirmed/i.test(m)){toast(lang==='bg'?'Имейлът още не е потвърден — отворете линка от поканата.':'E-mail not confirmed yet — open the link from your invitation.');return;}
+        if(/rate|too many/i.test(m)){toast(lang==='bg'?'Твърде много опити. Изчакайте минута и опитайте пак.':'Too many attempts. Wait a minute and try again.');return;}
+        if(/fetch|network|failed/i.test(m)){toast(lang==='bg'?'Няма връзка със сървъра — проверете интернета и опитайте пак.':'No connection — check your internet and try again.');return;}
+        toast((lang==='bg'?'Грешка: ':'Error: ')+m);return; }
     }
   }else{
     const u=document.getElementById('l_user').value,p=document.getElementById('l_pass').value;
@@ -2517,6 +2524,15 @@ async function doAuth(){
   hap('success');
   toast(tr('loginToast'));location.hash='';route();
   registerPush(); setTimeout(ensureTerms,400);
+}
+// грешен имейл/парола → стои на екрана (не мигва), с обяснение какво да се направи
+function loginHelp(){
+  const bg=lang==='bg'; document.getElementById('loginhelp')?.remove();
+  const f=document.querySelector('.gate .form'); if(!f){toast(bg?'Грешен имейл или парола':'Wrong e-mail or password');return;}
+  const d=document.createElement('div'); d.id='loginhelp';
+  d.style.cssText='margin:0 0 12px;padding:12px 14px;border:1px solid #82303d;border-radius:12px;color:#82303d;font-size:13px;line-height:1.45;text-align:left;background:rgba(130,48,61,.05);';
+  d.innerHTML=bg?'<b>Грешен имейл или парола.</b><br>Ако досега сте влизали само от линка в поканата или не сте сигурни в паролата: напишете имейла си и натиснете „Забравена парола“ — ще получите линк, с който да зададете нова.':'<b>Wrong e-mail or password.</b><br>If you have only signed in from the invitation link, or are unsure of your password: enter your e-mail and tap "Forgot password" to set a new one.';
+  f.insertBefore(d,f.firstChild); try{hap('warning');}catch(e){}
 }
 async function doForgot(){
   if(!DB.live){toast(tr('demoOnlyLive'));return;}
@@ -2538,19 +2554,36 @@ function pwPolicy(p){
   if(!/[^A-Za-z0-9]/.test(p))return bg?'Трябва символ (напр. ! ? # @)':'Need a symbol (e.g. ! ? # @)';
   return '';
 }
-function askNewPassword(title,requireCurrent){
+// (03.12.2026) Грешките от сървъра при смяна на парола — на български и с какво да се направи.
+// Преди: прозорецът се затваряше, грешката мигваше на английски за 2 секунди и човекът оставаше с убеждението, че паролата е сменена.
+function pwErrBg(m){
+  m=String(m||''); const bg=lang==='bg';
+  if(/pwned|leaked|easy to guess|known to be weak|weak_password|compromis/i.test(m))return bg?'Тази парола е твърде разпространена или е изтичала в интернет и не се приема. Изберете друга — по-дълга и необичайна.':'This password is too common or has appeared in a data leak. Please choose a different one.';
+  if(/different from the old|same as/i.test(m))return bg?'Новата парола трябва да е различна от старата.':'The new password must be different from the old one.';
+  if(/session|not authenticated|jwt|expired|missing/i.test(m))return bg?'Връзката е изтекла. Затворете и поискайте нов линк от „Забравена парола“.':'Your link has expired. Request a new one from "Forgot password".';
+  if(/at least|should contain|characters|password should/i.test(m))return bg?'Паролата не отговаря на изискванията: поне 8 знака, малка и главна буква, цифра и символ.':'Password does not meet the requirements: 8+ characters, lower and upper case, a digit and a symbol.';
+  if(/rate|too many|seconds/i.test(m))return bg?'Твърде много опити. Изчакайте минута и опитайте пак.':'Too many attempts. Wait a minute and try again.';
+  return (bg?'Паролата не се запази: ':'Password was not saved: ')+m;
+}
+// opts.apply(p) → {error}: записът става, докато прозорецът е отворен; при грешка той ОСТАВА и я показва.
+// opts.noCancel: без бутон „Отказ“ (покана — паролата е задължителна).
+function askNewPassword(title,requireCurrent,opts){
+  opts=opts||{};
   return new Promise(res=>{
     const ov=document.createElement('div');ov.className='pwov';
     ov.innerHTML=`<div class="pwcard"><h3>${title||tr('newPassTitle')}</h3>
+      ${opts.note?`<div style="color:var(--mid);font-size:13px;margin:-4px 0 10px;line-height:1.4;">${opts.note}</div>`:''}
       ${requireCurrent?`<input id="pw0" type="password" placeholder="${tr('currentPass')}" autocomplete="current-password"/>`:''}
       <input id="pw1" type="password" placeholder="${tr('newPassTitle')}" autocomplete="new-password"/>
       <input id="pw2" type="password" placeholder="${tr('passConfirm')}" autocomplete="new-password"/>
-      <div style="color:var(--muted);font-size:11px;margin:-2px 0 6px;">${lang==='bg'?'Поне 6 знака, главна и малка буква и цифра.':'At least 6 chars, upper + lower case and a digit.'}</div>
+      <div style="color:var(--muted);font-size:11px;margin:-2px 0 6px;">${lang==='bg'?'Поне 8 знака: малка и главна буква, цифра и символ (напр. ! ? # @).':'At least 8 characters: lower and upper case, a digit and a symbol (e.g. ! ? # @).'}</div>
       <div class="pwerr" id="pwerr"></div>
       <button class="btn" id="pwok">${tr('pwSave')}</button>
-      <button class="btn btn-ghost" id="pwcancel">${tr('cancelBtn')}</button></div>`;
+      ${opts.noCancel?'':`<button class="btn btn-ghost" id="pwcancel">${tr('cancelBtn')}</button>`}</div>`;
     document.body.appendChild(ov);
-    ov.querySelector('#pwok').onclick=async ()=>{
+    const okBtn=ov.querySelector('#pwok'); let busy=false;
+    okBtn.onclick=async ()=>{
+      if(busy)return;
       const a=ov.querySelector('#pw1').value,b=ov.querySelector('#pw2').value,err=ov.querySelector('#pwerr');
       const pe=pwPolicy(a); if(pe){err.textContent=pe;return;}
       if(a!==b){err.textContent=tr('passMismatch');return;}
@@ -2561,17 +2594,21 @@ function askNewPassword(title,requireCurrent){
         const {error}=await DB.signIn(user.email,cur);
         if(error){err.textContent=tr('wrongCurrent');return;}
       }
+      if(opts.apply){
+        busy=true; okBtn.disabled=true; err.textContent=lang==='bg'?'Запазване…':'Saving…';
+        let r; try{ r=await opts.apply(a); }catch(e){ r={error:{message:String((e&&e.message)||e)}}; }
+        busy=false; okBtn.disabled=false;
+        if(r&&r.error){ err.textContent=pwErrBg(r.error.message); return; }   // оставаме в прозореца
+      }
       ov.remove();res(a);
     };
-    ov.querySelector('#pwcancel').onclick=()=>{ov.remove();res(null);};
+    const c=ov.querySelector('#pwcancel'); if(c)c.onclick=()=>{ov.remove();res(null);};
   });
 }
 async function changePass(){
   if(!DB.live){toast(tr('demoOnlyLive'));return;}
-  const p=await askNewPassword(tr('changePass'),true);
+  const p=await askNewPassword(tr('changePass'),true,{apply:x=>DB.updatePassword(x)});
   if(!p)return;
-  const {error}=await DB.updatePassword(p);
-  if(error){toast(error.message);return;}
   if(user&&user.email)saveBioCreds(user.email,p); // опресняваме запазената парола за Face ID
   toast(tr('passChanged'));
 }
@@ -3511,11 +3548,18 @@ window.addEventListener('touchend',e=>{
 },{passive:true});
 // едно общо прозорче за първа/нова парола — пази се да не се покаже два пъти
 let pwPrompted=false;
+// „трябва парола“ — помни се на устройството, докато тя не бъде зададена (ако човекът затвори страницата насред поканата)
+const needPw=()=>{try{return localStorage.getItem('acac_needpw')==='1';}catch(e){return false;}};
+const setNeedPw=on=>{try{ if(on)localStorage.setItem('acac_needpw','1'); else localStorage.removeItem('acac_needpw'); }catch(e){}};
 async function promptInitialPassword(){
   if(pwPrompted)return; pwPrompted=true;
-  const isInvite=DB.urlType==='invite';
-  const p=await askNewPassword(isInvite?tr('setPassTitle'):tr('newPassTitle'));
-  if(p){const r=await DB.updatePassword(p);toast(r&&r.error?r.error.message:(isInvite?tr('passSet'):tr('passChanged')));
+  const isInvite=DB.urlType==='invite'||needPw();
+  // покана → паролата е ЗАДЪЛЖИТЕЛНА (без „Отказ“). Иначе човекът остава влязъл в браузъра без парола и после не може да влезе в приложението.
+  if(isInvite)setNeedPw(true);
+  const p=await askNewPassword(isInvite?tr('setPassTitle'):tr('newPassTitle'),false,{apply:x=>DB.updatePassword(x),noCancel:isInvite,
+    note:isInvite?(lang==='bg'?'С тази парола и имейла си ще влизате в приложението и в сайта.':'You will use this password and your e-mail to sign in to the app and the site.'):''});
+  if(!p){ if(!isInvite)toast(lang==='bg'?'Паролата НЕ е сменена. За да влезете в приложението, натиснете „Забравена парола“ отново.':'The password was NOT changed. To sign in to the app, use "Forgot password" again.'); }
+  if(p){setNeedPw(false); toast(isInvite?tr('passSet'):tr('passChanged')); const r=null;
     if(!(r&&r.error)){try{const u=await DB.getUser();if(u&&u.email)saveBioCreds(u.email,p);if(u)user=u;}catch(e){}
       // служител без членство (покана от „Екип“) → работи в админ панела, не в приложението за членове
       if(!IN_APP&&user&&isStaffView()){ toast(lang==='bg'?'Паролата е създадена. Отваряме админ панела…':'Password created. Opening the admin panel…'); setTimeout(()=>{ location.href='../admin.html'; },1200); return; }
@@ -3588,7 +3632,9 @@ async function refreshProfile(){
     window.addEventListener('focus',checkSessionAlive);
   }
   // дошъл от имейл-покана → задава си парола веднага (с потвърждение)
-  if(user&&(DB.urlType==='invite'||DB.urlType==='recovery')) await promptInitialPassword();
+  // линкът от имейла е изтекъл или вече е използван (често пощата го „отваря“ преди човека) → казваме го ясно
+  if(DB.urlError){ try{history.replaceState(null,'',location.pathname);}catch(e){} setTimeout(()=>alert(lang==='bg'?'Линкът от имейла е изтекъл или вече е използван.\n\nАко искате нова парола: на екрана за вход напишете имейла си и натиснете „Забравена парола“ — ще получите нов линк. Отворете го веднага, само веднъж.':'The link from the e-mail has expired or was already used.\n\nFor a new password: enter your e-mail on the sign-in screen and tap "Forgot password" to get a new link. Open it right away, only once.'),600); }
+  if(user&&(DB.urlType==='invite'||DB.urlType==='recovery'||needPw())) await promptInitialPassword();
   route(); // рисува веднага (skeleton при нужда), данните идват на фон
   loadSite(); // контакти/настройки от админа (на фон; пречертава началото, като дойдат)
   // телефонът е задължителен — искаме го, ако липсва или админ е поискал нов

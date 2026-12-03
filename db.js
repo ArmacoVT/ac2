@@ -139,6 +139,8 @@ window.PUB_DEFAULTS={
 (function () {
   // запомняме типа на линка (invite/recovery) преди Supabase да изчисти адреса
   const URLTYPE = (location.hash.match(/[#&]type=(\w+)/) || [])[1] || '';
+  // (03.12.2026) линкът от имейла е изтекъл/вече използван → Supabase връща #error=…&error_code=otp_expired; запомняме го, за да кажем на човека
+  const URLERR = (location.hash.match(/[#&]error_code=([\w-]+)/) || [])[1] || ((/[#&]error=/.test(location.hash)) ? 'error' : '');
   const CFG = window.ACAC_CONFIG || {};
   const LIVE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY &&
     !/PASTE/.test(CFG.SUPABASE_URL) && !/PASTE/.test(CFG.SUPABASE_ANON_KEY));
@@ -244,6 +246,7 @@ const mapResRow = r => ({ id: r.id, user_id: r.user_id || null, event_id: r.even
     live: LIVE,
     resetSessionLost() { _lostFired = false; },
     urlType: URLTYPE,
+    urlError: URLERR,
 
     // Известява, когато сесията изчезне (изтекла или отнета).
     // Без това администраторът просто вижда как бутоните спират да работят.
