@@ -303,6 +303,7 @@
   .mitem{padding:11px 0 0;}
   .mrow{display:flex;align-items:baseline;gap:8px;}
   .mname{font-family:var(--serif);font-weight:400;font-size:18px;line-height:1.3;}
+  .msep{font-family:var(--sans);font-weight:300;color:var(--wine);opacity:.55;margin:0 .5em;font-size:.85em;position:relative;top:-1px;}
   .mdots{flex:1;border-bottom:1px dotted var(--line);transform:translateY(-4px);min-width:16px;}
   .mprice{white-space:nowrap;font-family:var(--serif);font-style:italic;font-size:17px;}
   .mdesc{font-size:13.5px;color:var(--mid);line-height:1.5;margin-top:2px;max-width:92%;}
@@ -444,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=531"></script>
+<script src="config.js?v=532"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -460,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=531"></script>
+<script src="db.js?v=532"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -999,6 +1000,8 @@ function menuItems(txt){
   });
   flush(); return out;
 }
+// самотно „I“ (буква, ползвана за разделител) между думите → тънка черта, не серифна буква
+function menuName(n){ return esc(n).replace(/\s+[IІ]\s+/g,'<span class="msep">|</span>'); }
 function menuSections(){ return pA('menu.sections').map(x=>({title:loc(x&&x.title),note:loc(x&&x.note),items:menuItems(loc(x&&x.items))})).filter(c=>c.title||c.items.length); }
 function menuOn(){ const v=pV('menu.show'); return (v===true||v==='true'||v===1)&&menuSections().length>0; }
 function menuHtml(){
@@ -1007,7 +1010,7 @@ function menuHtml(){
   return `<section class="sec" id="menu"><div class="wrap"><div class="kicker">${t('restaurant')}</div><h2 style="font-size:clamp(28px,3.4vw,40px);margin-bottom:${intro?'10':'22'}px;">${esc(pT('menu.title')||L('Меню','Menu'))}</h2>
     ${intro?`<div class="lead" style="margin-bottom:24px;">${esc(intro)}</div>`:''}
     <div class="menugrid">${secs.map(c=>`<div class="menucat">${c.title?`<h3>${esc(c.title)}</h3>`:''}${c.note?`<div class="mnote">${esc(c.note)}</div>`:''}
-      ${c.items.map(i=>`<div class="mitem"><div class="mrow"><span class="mname">${esc(i.name)}</span><span class="mdots"></span>${i.price?`<span class="mprice">${esc(i.price)}</span>`:''}</div>${i.desc?`<div class="mdesc">${esc(i.desc)}</div>`:''}</div>`).join('')}</div>`).join('')}</div>
+      ${c.items.map(i=>`<div class="mitem"><div class="mrow"><span class="mname">${menuName(i.name)}</span><span class="mdots"></span>${i.price?`<span class="mprice">${esc(i.price)}</span>`:''}</div>${i.desc?`<div class="mdesc">${esc(i.desc)}</div>`:''}</div>`).join('')}</div>`).join('')}</div>
     ${foot?`<div class="hint" style="margin-top:22px;white-space:pre-line;">${esc(foot)}</div>`:''}</div></section>`;
 }
 function pageDinners(){
