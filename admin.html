@@ -190,8 +190,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="legal.js"></script>
-<script src="config.js?v=532"></script>
-<script src="db.js?v=532"></script>
+<script src="config.js?v=533"></script>
+<script src="db.js?v=533"></script>
 <script>
 const MEMBERS=[{id:'founder',t:'Founder'},{id:'founding',t:'Founding Member'},{id:'club',t:'Club Member'},{id:'alumni',t:'Alumni Member'},{id:'corporate',t:'Corporate Member'}];
 const FORMATS=['culture','table','conversation','community','online'];
@@ -1512,7 +1512,7 @@ const doorBtn=()=>!can('reservations')?(canExport()?`<div style="float:right;mar
 // ---------- ЧЛЕНСТВА И ЦЕНИ (само админ) + ПОКАНА ЗА ПЛАЩАНЕ ----------
 const PLAN_LABEL={year:'12 месеца',half:'2 × 6 месеца',quarter:'4 × 3 месеца',month:'12 × 1 месец'};
 const PLAN_DIV={year:1,half:2,quarter:4,month:12};
-async function loadFees(){ try{MPRICES=await DB.listMembershipPrices();}catch(e){MPRICES=[];} try{MPAY=await DB.listMembershipPayments(300);}catch(e){MPAY=[];} try{MCODES=await DB.listMembershipCodes(200);}catch(e){MCODES=[];} }
+async function loadFees(){ try{MPRICES=await DB.listMembershipPrices();}catch(e){MPRICES=[];} try{MPAY=await DB.listMembershipPayments(300);}catch(e){MPAY=[];} try{MCODES=await DB.listMembershipCodes(1000);}catch(e){MCODES=[];} }
 function feesView(){
   if(!MPRICES)return `<h2>Членства и цени</h2><p class="empty">Зареждане…</p>`;
   if(!can('fees'))return feesReadOnly();
@@ -1531,7 +1531,7 @@ function feesView(){
   const DAY=24*3600*1000;
   const pend=(MPAY||[]).filter(x=>x.status==='pending'&&match(x));
   const paid=(MPAY||[]).filter(x=>x.status==='paid'&&match(x)).slice(0,fq?500:50);
-  const codes=(MCODES||[]).filter(c=>!c.used_at&&new Date(c.expires_at)>new Date()&&match(c)).slice(0,fq?500:50);
+  const codes=codesWaiting().filter(match).slice(0,fq?500:100);
   const btn=(lbl,fn,cls)=>`<button class="btn ${cls||'ghost'} sm" onclick="${fn}">${lbl}</button>`;
   const fmtP=x=>{ const old=x.status==='pending'&&(Date.now()-new Date(x.created_at).getTime()>DAY);
     // „Изтрий“ — само неплатени: банков превод (още не е дошъл) или картово, започнато преди над 1 час (изоставено)
@@ -1542,19 +1542,46 @@ function feesView(){
       :`<span class="pill audAll">платено</span>`+(x.stripe_pi?`<a class="btn ghost sm" href="https://dashboard.stripe.com/payments/${encodeURIComponent(x.stripe_pi)}" target="_blank" rel="noopener">Виж в Stripe ↗</a>`:'');
     return `<div class="card" style="padding:10px 14px;"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;"><div><b>${esc(x.email||'')}</b> · ${esc(memName(x.membership))} · ${PLAN_LABEL[x.plan]||esc(x.plan||'')} · <b>${(x.amount_cents/100).toFixed(2)} €</b> · ${(x.method==='bank'?'банков превод':x.method==='cash'?'в брой (на място)':x.method==='pos'?'ПОС (на място)':'карта')}${x.auto_renew?' · авто-подновяване':''}<div class="muted" style="font-size:12px;">${x.status==='paid'?'платено '+new Date(x.paid_at||x.created_at).toLocaleString('bg-BG'):'чака от '+new Date(x.created_at).toLocaleString('bg-BG')}${x.period_to?' · до '+isoToBg(x.period_to):''}${x.bank_ref?' · основание '+esc(x.bank_ref):''}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${acts}</div></div></div>`; };
-  const fmtC=c=>`<div class="card" style="padding:10px 14px;"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;"><div><b>AC2-${esc(c.code.slice(0,4))}-${esc(c.code.slice(4))}</b> · ${esc(c.email)}${c.full_name?' · '+esc(c.full_name):''} · ${esc(memName(c.membership))} · ${c.purpose==='new'?'нов член':c.purpose==='renew'?'подновяване':'2-ра вноска'}<div class="muted" style="font-size:12px;">важи до ${isoToBg(c.expires_at.slice(0,10))}</div></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">${btn('💶 Платено на място',`codeOnsite('${esc(c.code)}')`,'ok')}${btn('Копирай линка',`codeCopy('${esc(c.code)}')`)}${btn('Нов код',`codeResend('${esc(c.code)}')`)}${btn('Изтрий',`codeDelete('${esc(c.code)}')`,'no')}</div></div></div>`;
+  const fmtC=c=>{ const exp=codeExpired(c), ago=Math.floor((Date.now()-new Date(c.created_at).getTime())/DAY), ec=esc(c.code);
+    const when=`издаден ${isoToBg(String(c.created_at).slice(0,10))}${ago>0?' (преди '+ago+(ago===1?' ден':' дни')+')':' (днес)'}`;
+    const sent=c.sent_at?` · изпратен отново ${isoToBg(String(c.sent_at).slice(0,10))}${Number(c.sent_count)>1?' (общо '+c.sent_count+' пъти)':''}`:'';
+    return `<div class="card" style="padding:10px 14px;${exp?'border-color:#82303d;':''}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;"><div><b>AC2-${esc(c.code.slice(0,4))}-${esc(c.code.slice(4))}</b> · ${esc(c.email)}${c.full_name?' · '+esc(c.full_name):''} · ${esc(memName(c.membership))} · ${c.purpose==='new'?'нов член':c.purpose==='renew'?'подновяване':'2-ра вноска'}${exp?' <span class="pill" style="border-color:#82303d;color:#82303d;">изтекъл · не е платено</span>':''}<div class="muted" style="font-size:12px;">${when} · ${exp?'изтекъл на ':'важи до '}${isoToBg(c.expires_at.slice(0,10))}${sent}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">${exp?btn('✉ Нов код и изпрати',`codeSendAgain('${ec}')`,'ok'):btn('💶 Платено на място',`codeOnsite('${ec}')`,'ok')+btn('✉ Изпрати отново',`codeSendAgain('${ec}')`)+btn('Копирай линка',`codeCopy('${ec}')`)}${btn('Нов код',`codeResend('${ec}')`)}${btn('Изтрий',`codeDelete('${ec}')`,'no')}</div></div></div>`; };
   const sec=(key,title,n,body)=>{ const open=feesOpen[key]!==false; return `<h2 style="margin-top:22px;cursor:pointer;" onclick="feesToggle('${key}')">${title}${n?' ('+n+')':''} <span class="muted" style="font-size:14px;">${open?'▴':'▾'}</span></h2>${open?body:''}`; };
   return `<h2>Членства и цени</h2><p class="muted" style="margin-top:-4px;">Цените важат за новите покани; вече издадените кодове пазят цената от момента на издаване. Членството се плаща само на сайта (ac2.bg/#/join) с код — не в приложението.</p>
     <div style="margin:10px 0 16px;"><button class="btn ok" onclick="mInviteOpen({})">💳 Нова покана за плащане</button> <button class="btn ghost" onclick="exportMonthOpen()">⬇ Експорт за месеца (Excel)</button> <button class="btn ghost" onclick="exportMembersReport()" title="Кои членове са платили, кои са с изтекло членство и кои още не са платили по изпратен код">⬇ Отчет: платили / неплатили (Excel)</button> <a class="btn ghost" href="#" onclick="event.preventDefault();setTab('public')">IBAN за банков превод → Публичен сайт → Общи</a></div>
     ${rows}
     <div style="margin-top:18px;"><input placeholder="Търси по имейл, име или код…" value="${esc(feesQ||'')}" oninput="feesQ=this.value;clearTimeout(window._fqT);window._fqT=setTimeout(()=>{render();const el=document.getElementById('feesq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},250)" id="feesq" style="max-width:380px;"/></div>
     ${sec('pend','Чакащи плащания',pend.length,pend.length?pend.map(fmtP).join(''):'<p class="empty">Няма чакащи.</p>')}
-    ${sec('codes','Активни кодове',codes.length,codes.length?codes.map(fmtC).join(''):'<p class="empty">Няма активни кодове.</p>')}
+    ${sec('codes','Чакат плащане — изпратени кодове',codes.length,(codes.length?'<p class="muted" style="margin:-4px 0 8px;font-size:13px;">Всеки изпратен код стои тук, докато не бъде платен (и след като изтече). При плащане се маха сам. „Изтрий“ — ако човекът се е отказал.</p>':'')+(codes.length?codes.map(fmtC).join(''):'<p class="empty">Никой не чака плащане.</p>'))}
     ${sec('paid','Последни плащания',paid.length,paid.length?paid.map(fmtP).join(''):'<p class="empty">Още няма плащания.</p>')}`;
 }
 let feesQ=''; let feesOpen=(()=>{try{return JSON.parse(localStorage.getItem('acac_fees_open')||'{}');}catch(e){return {};}})();
 function feesToggle(k){ feesOpen[k]=feesOpen[k]===false; try{localStorage.setItem('acac_fees_open',JSON.stringify(feesOpen));}catch(e){} render(); }
+// (11.12.2026) „Чакат плащане“: всички неплатени кодове, вкл. изтеклите. Скриваме само изтекъл код, който вече е заменен
+// (има по-нов неплатен код за същия имейл и цел) или след който човекът е платил по друг код.
+function codeExpired(c){ return new Date(c.expires_at)<=new Date(); }
+function codesWaiting(){
+  const all=(MCODES||[]).filter(c=>!c.used_at), em=c=>String(c.email||'').toLowerCase();
+  return all.filter(c=>{
+    if(!codeExpired(c))return true;
+    if(all.some(o=>o!==c&&em(o)===em(c)&&o.purpose===c.purpose&&String(o.created_at)>String(c.created_at)))return false;
+    if((MPAY||[]).some(x=>x.status==='paid'&&String(x.email||'').toLowerCase()===em(c)&&String(x.paid_at||x.created_at)>String(c.created_at)))return false;
+    return true;
+  });
+}
+// същият код пак (ако е валиден) или нов на мястото на изтеклия — membership-invite v1.1
+async function codeSendAgain(id,quiet){
+  const c=codeById(id); if(!c)return false; const exp=codeExpired(c), nice='AC2-'+c.code.slice(0,4)+'-'+c.code.slice(4);
+  if(!confirm(exp?'Кодът '+nice+' за '+c.email+' е изтекъл на '+isoToBg(c.expires_at.slice(0,10))+'.\n\nДа издам нов код (по сегашната цена) и да го изпратя на имейла?'
+    :'Да изпратя ли отново имейла с кода '+nice+' на '+c.email+'?'+(c.sent_at?'\n\nПоследно е изпращан отново на '+isoToBg(String(c.sent_at).slice(0,10))+'.':'')))return false;
+  toast('Изпращане…');
+  const r=await DB.membershipInvite({resend:c.code,reissue:exp});
+  if(r&&r.error){alert('Грешка: '+r.error.message);return false;}
+  const d=(r&&r.data)||{};
+  toast(d.reissued?(d.mailed?'Издаден е нов код и е изпратен на '+c.email:'Издаден е нов код, но имейлът НЕ тръгна — копирайте линка ръчно'):'Имейлът е изпратен отново на '+c.email, d.reissued&&!d.mailed);
+  await loadFees(); if(!quiet)render(); return true;
+}
 function codeById(id){ return (MCODES||[]).find(c=>c.code===id); }   // ключът на кода е самият код (таблицата няма id)
 // ПЛАТЕНО НА МЯСТО: в брой / ПОС (касовият апарат издава бележката) → членството се активира веднага
 async function codeOnsite(id){
@@ -2389,7 +2416,7 @@ async function delAnn(id){
 function auditView(){
   if(AUDIT===null)return `<h2>Журнал</h2><p class="empty">Зареждане…</p>`;
   if(!AUDIT.length)return `<h2>Журнал на действията</h2><p class="empty">Все още няма записи.</p>`;
-  const AL={reservation_confirmed:'потвърди резервация',reservation_declined:'отказа резервация',application_approved:'одобри кандидатура',application_declined:'отказа кандидатура',member_deleted:'изтри член',reservation_paid:'отбеляза плащане (ресторант)',company_member_added:'добави профил към фирма',company_name_set:'записа име на фирма',card_issued:'отбеляза изработена карта',card_unmarked:'махна отметка за карта',company_member_removed:'откачи профил от фирма',member_renewed:'поднови членство',membership_changed:'смени членство',phone_set:'смени телефон',phone_requested:'поиска нов телефон',member_invited:'покани член',member_reinvited:'изпрати поканата пак',announcement_posted:'публикува новина',event_deleted:'изтри събитие'};
+  const AL={reservation_confirmed:'потвърди резервация',reservation_declined:'отказа резервация',application_approved:'одобри кандидатура',membership_code_resent:'изпрати отново код за плащане',application_declined:'отказа кандидатура',member_deleted:'изтри член',reservation_paid:'отбеляза плащане (ресторант)',company_member_added:'добави профил към фирма',company_name_set:'записа име на фирма',card_issued:'отбеляза изработена карта',card_unmarked:'махна отметка за карта',company_member_removed:'откачи профил от фирма',member_renewed:'поднови членство',membership_changed:'смени членство',phone_set:'смени телефон',phone_requested:'поиска нов телефон',member_invited:'покани член',member_reinvited:'изпрати поканата пак',announcement_posted:'публикува новина',event_deleted:'изтри събитие'};
   // групиране по седмица (понеделник–неделя) или по месец; последният период е отворен, останалите — сгънати
   const MON=['януари','февруари','март','април','май','юни','юли','август','септември','октомври','ноември','декември'];
   const d2=n=>String(n).padStart(2,'0');
@@ -2829,6 +2856,8 @@ async function pubGalAdd(input){
 function pubGalDel(i){ const v=grabForm(); draftPubGal.splice(i,1); render(); putForm(v); }
 
 function appsView(){
+  // кодовете за плащане (за надписа до „Изпрати отново“) — зареждат се веднъж, във фонов режим
+  if(MCODES===null&&!window.__appFeesLoading&&(role==='admin'||can('fees'))){ window.__appFeesLoading=true; loadFees().then(()=>{ if(tab==='apps'||tab==='applications')render(); }).catch(()=>{}); }
   if(APPS===null)return `<h2>Кандидатури</h2><p class="empty">Зареждане…</p>`;
   if(!APPS.length)return `<h2>Кандидатури</h2><p class="empty">Все още няма кандидатури.</p>`;
   const memName2=id=>(MEMBERS.find(m=>m.id===id)||{t:id||'—'}).t;
@@ -2849,7 +2878,7 @@ function appsView(){
       ? `${(role==='admin'||can('fees'))&&a.type!=='nomination'?`<button class="btn ok sm" onclick="mInviteFromApp('${a.id}')">💳 Одобри → код за плащане</button>`:''}${can('free_invite')?`<button class="btn ghost sm" onclick="approveApp('${a.id}')">Одобри и покани (без плащане)</button>`:((can('fees')&&a.type!=='nomination')?'':`<div class="muted" style="font-size:12px;max-width:190px;line-height:1.35;">Одобряването${a.type==='nomination'?' на предложение':''} става ${a.type==='nomination'?'от администратор':'с код за плащане — нужно е право „Членства и цени“ (или администратор)'}.</div>`)}
          <button class="btn no sm" onclick="setApp('${a.id}','declined')">Откажи</button>
          <button class="btn ghost sm" onclick="delApp('${a.id}')">Изтрий</button>`
-      : `<button class="btn ghost sm" onclick="delApp('${a.id}')">Изтрий</button>`;
+      : `${st==='approved'&&(role==='admin'||can('fees')||can('members_edit'))?`<button class="btn ghost sm" onclick="appResend('${a.id}')">✉ Изпрати отново</button>${appSentTag(a)}`:''}<button class="btn ghost sm" onclick="delApp('${a.id}')">Изтрий</button>`;
     const attA=((a.status||'new')==='new'||!a.seen_at);
     return `<div class="card${attA?' att':''}" id="appcard_${a.id}" onclick="markSeenApp('${a.id}')"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
       <div><h3>${esc(a.name||'—')} <span class="muted" style="font-weight:400;">· ${esc(memName2(a.membership))}${a.type==='nomination'?' · предложение':''}</span></h3>
@@ -2890,7 +2919,29 @@ function appMark(id,status){
   const a=(APPS||[]).find(x=>x.id===id);if(a)a.status=status;
   const badge=status==='approved'?'<span class="pill audAll">одобрена</span>':'<span class="pill" style="border-color:var(--warn);color:#9a3a49;">отказана</span>';
   const be=document.getElementById('appbadge_'+id);if(be)be.innerHTML=badge;
-  const ae=document.getElementById('appact_'+id);if(ae)ae.innerHTML=`<button class="btn ghost sm" onclick="delApp('${id}')">Изтрий</button>`;
+  const ae=document.getElementById('appact_'+id);if(ae)ae.innerHTML=`${status==='approved'&&(role==='admin'||can('fees')||can('members_edit'))?`<button class="btn ghost sm" onclick="appResend('${id}')">✉ Изпрати отново</button>`:''}<button class="btn ghost sm" onclick="delApp('${id}')">Изтрий</button>`;
+}
+// (11.12.2026) „Изпрати отново“ върху одобрена кандидатура: код за плащане (същият / нов, ако е изтекъл) или поканата без плащане
+function appCode(a){ const em=String(a.email||'').toLowerCase(); return (MCODES||[]).filter(c=>!c.used_at&&String(c.email||'').toLowerCase()===em).sort((x,y)=>String(x.created_at)<String(y.created_at)?1:-1)[0]; }
+function appSentTag(a){ const c=appCode(a); if(!c)return ''; const d=c.sent_at||c.created_at;
+  return `<div class="muted" style="font-size:12px;max-width:190px;line-height:1.35;">код ${codeExpired(c)?'<span style="color:#82303d;">изтекъл</span>':'чака плащане'} · ${c.sent_at?'изпратен отново':'изпратен'} ${isoToBg(String(d).slice(0,10))}</div>`; }
+async function appResend(id){
+  const a=byId(APPS,id); if(!a)return; const em=String(a.email||'').toLowerCase(); if(!em){alert('Кандидатурата няма имейл');return;}
+  const feesOk=role==='admin'||can('fees');
+  if(feesOk){ toast('Проверка…'); await loadFees(); }
+  if(!PEOPLE||!PEOPLE.length){ try{PEOPLE=await DB.listMembers();}catch(e){} }
+  const c=feesOk?appCode(a):null;
+  if(c){ const ok=await codeSendAgain(c.code,true); if(ok)render(); return; }
+  const p=(PEOPLE||[]).find(x=>String(x.email||'').toLowerCase()===em);
+  const paid=(MPAY||[]).some(x=>x.status==='paid'&&String(x.email||'').toLowerCase()===em);
+  if(p&&(p.last_sign_in_at||paid)){ alert((a.name||em)+' вече '+(paid?'е платил(а)':'е влизал(а) в профила си')+' — няма какво да се изпраща отново.\n\nАко не може да влезе: на екрана за вход → „Забравена парола“.'); return; }
+  if(p){ if(!can('members_edit')&&role!=='admin'){alert('Поканата без плащане се изпраща отново от „Членове“ (нужно е право за редакция на членове).');return;}
+    if(!confirm('Да изпратя ли отново поканата (без плащане) на '+em+'?'))return;
+    const r=await DB.reinviteMember(p.id); if(r&&r.error){alert('Грешка: '+r.error.message);return;}
+    DB.logAudit('member_reinvited',em,r.data&&r.data.mode==='recovery'?'имейл за парола':'покана'); toast('Поканата е изпратена отново на '+em); return; }
+  if(paid){ alert('По тази кандидатура вече е платено.'); return; }
+  if(feesOk&&a.type!=='nomination'){ if(confirm('За '+em+' няма неплатен код, нито покана.\n\nДа издам нов код за плащане?'))mInviteFromApp(id); }
+  else alert('За '+em+' няма неплатен код, нито покана, които да се изпратят отново.');
 }
 async function approveApp(id){
   if(!can('free_invite')){alert('Покана без плащане може да изпрати само администратор или служител с право „Безплатни покани“. Използвайте „Одобри → код за плащане“.');return;}
