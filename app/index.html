@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=533"></script>
+<script src="../config.js?v=534"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=533"></script>
+<script src="../db.js?v=534"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -2095,7 +2095,33 @@ function timePicker(id,val){
   let mo='<option value="">--</option>';for(let i=0;i<60;i+=5){const v=String(i).padStart(2,'0');mo+=`<option value="${v}"${v===m?' selected':''}>${v}</option>`;}
   return `<div style="display:flex;align-items:center;gap:8px;"><select id="${id}_h" onchange="syncTP('${id}')" style="flex:1;">${ho}</select><b style="opacity:.5;">:</b><select id="${id}_m" onchange="syncTP('${id}')" style="flex:1;">${mo}</select><input type="hidden" id="${id}" value="${esc(val)}"></div>`;
 }
-function syncTP(id){const h=document.getElementById(id+'_h').value,m=document.getElementById(id+'_m').value;document.getElementById(id).value=h?(h+':'+(m||'00')):'';}
+function syncTP(id){const h=document.getElementById(id+'_h').value,m=document.getElementById(id+'_m').value;document.getElementById(id).value=h?(h+':'+(m||'00')):''; if(id==='r_time')resHoursApply();}
+// (11.12.2026) Маса в ресторанта: часове от 11:00 (понеделник–петък) / 10:00 (събота и неделя), последен час 22:00.
+// Другите зали нямат това ограничение.
+const REST_HOURS={week:11,weekend:10,last:22};
+function resHourRange(){
+  if(pickedVenue!=='restaurant')return null;
+  const iso=((document.getElementById('r_date')||{}).dataset||{}).iso||''; let from=REST_HOURS.weekend;   // без дата → по-широкият вариант
+  if(iso){ const d=new Date(iso+'T12:00:00').getDay(); from=(d===0||d===6)?REST_HOURS.weekend:REST_HOURS.week; }
+  return {from,last:REST_HOURS.last,hasDate:!!iso};
+}
+function resHoursApply(){
+  const hs=document.getElementById('r_time_h'), ms=document.getElementById('r_time_m'), hint=document.getElementById('r_timehint'); if(!hs||!ms)return;
+  const r=resHourRange(), curH=hs.value, curM=ms.value;
+  let ho='<option value="">--</option>'; for(let i=0;i<24;i++){ if(r&&(i<r.from||i>r.last))continue; const v=String(i).padStart(2,'0'); ho+=`<option value="${v}">${v}</option>`; }
+  hs.innerHTML=ho; hs.value=[...hs.options].some(o=>o.value===curH)?curH:'';
+  const only00=!!r&&hs.value===String(r.last).padStart(2,'0');   // 22 ч. → само 22:00
+  let mo='<option value="">--</option>'; for(let i=0;i<60;i+=5){ if(only00&&i>0)break; const v=String(i).padStart(2,'0'); mo+=`<option value="${v}">${v}</option>`; }
+  ms.innerHTML=mo; ms.value=[...ms.options].some(o=>o.value===curM)?curM:(only00?'00':'');
+  const el=document.getElementById('r_time'); if(el)el.value=hs.value?(hs.value+':'+(ms.value||'00')):'';
+  if(hint){ hint.style.display=r?'':'none'; if(r)hint.textContent=lang==='bg'?'Маси в ресторанта: понеделник–петък от 11:00, събота и неделя от 10:00. Последен час за резервация — 22:00.':'Restaurant tables: Monday–Friday from 11:00, Saturday and Sunday from 10:00. Last booking time — 22:00.'; }
+}
+function resTimeError(t){
+  const r=resHourRange(); if(!r)return ''; const m=/^(\d{1,2}):(\d{2})/.exec(t||''); if(!m)return ''; const min=(+m[1])*60+(+m[2]);
+  if(min<r.from*60)return lang==='bg'?'За този ден маси се запазват от '+r.from+':00 нататък.':'Tables on this day can be booked from '+r.from+':00.';
+  if(min>r.last*60)return lang==='bg'?'Последният час за резервация е 22:00.':'The last booking time is 22:00.';
+  return '';
+}
 function reserve(q){
   if(isStaffView())return topbar(tr('reserve'))+`<div class="page">${staffBar()}<div class="ev"><h3 style="font-size:15px;">${lang==='bg'?'Служебен акаунт':'Staff account'}</h3><p style="color:var(--mid);font-size:13px;">${lang==='bg'?'Резервации се правят само от членове. Ти виждаш приложението за проверка.':'Only members can reserve. You see the app for review.'}</p></div></div>`;
   if(user&&!membershipActive())return topbar(tr('reserve'))+`<div class="page"><div class="ev" style="border:1px solid #82303d;"><h3 style="font-size:15px;color:#82303d;">${tr('memberExpiredTitle')}</h3><div class="m" style="color:#82303d;margin-top:3px;">${tr('memberExpiredMsg')}</div></div></div>`;
@@ -2112,6 +2138,7 @@ function reserve(q){
     <label>${tr('placeChoose')} *</label><div class="selrow" id="vensel">${vsel}</div>
     <label>${tr('date')} *</label><input id="r_date" readonly placeholder="дд.мм.гггг" data-iso="" onclick="openResCal()" style="cursor:pointer;"/>
     <label>${tr('time')} *</label>${timePicker('r_time','')}
+    <div id="r_timehint" style="display:none;color:var(--muted);font-size:12px;margin:6px 0 2px;line-height:1.4;"></div>
     <label>${tr('party')} *</label>
     <div class="selrow" id="partysel">${Array.from({length:8},(_,i)=>`<button type="button" class="chip ${i===0?'on':''}" data-n="${i+1}" onclick="pickParty(this)">${i+1}</button>`).join('')}<button type="button" class="chip" data-n="9+" onclick="pickParty(this)">9+</button></div>
     <input id="r_party" type="hidden" value="1"/>
@@ -2133,7 +2160,8 @@ let pickedVenue=null;
 function selVenue(b){document.querySelectorAll('#vensel .chip').forEach(c=>c.classList.remove('on'));b.classList.add('on');pickedVenue=b.dataset.v;
   const aw=document.getElementById('algwrap');if(aw)aw.style.display=(pickedVenue==='restaurant')?'':'none';
   const kw=document.getElementById('rkidswrap');if(kw)kw.style.display=(pickedVenue==='restaurant')?'':'none';
-  const sw=document.getElementById('streamwrap');if(sw)sw.style.display=(pickedVenue==='chamber')?'':'none';}
+  const sw=document.getElementById('streamwrap');if(sw)sw.style.display=(pickedVenue==='chamber')?'':'none';
+  resHoursApply();}
 function toggleAlg(btn){
   try{hap('select');}catch(e){}
   if(btn.dataset.none){document.querySelectorAll('#algsel .chip').forEach(c=>{if(c!==btn)c.classList.remove('on');});}
@@ -2185,7 +2213,7 @@ function drawResCal(){
 function resCalOutside(ev){const p=document.getElementById('res-cal');if(p&&!p.contains(ev.target)&&ev.target.id!=='r_date')closeResCal();}
 function closeResCal(){const p=document.getElementById('res-cal');if(p){p.remove();document.removeEventListener('mousedown',resCalOutside);}}
 function pickParty(b){ document.querySelectorAll('#partysel .chip').forEach(c=>c.classList.remove('on')); b.classList.add('on'); const v=b.dataset.n; document.getElementById('r_party').value=v; const big=document.getElementById('r_big'); if(big)big.style.display=v==='9+'?'block':'none'; kidsClamp('r_kids'); }
-function pickResDate(iso){const inp=document.getElementById('r_date');if(inp){inp.dataset.iso=iso;inp.value=iso?isoToEu(iso):'';}closeResCal();}
+function pickResDate(iso){const inp=document.getElementById('r_date');if(inp){inp.dataset.iso=iso;inp.value=iso?isoToEu(iso):'';}closeResCal();resHoursApply();}
 async function sendRes(seats){
   if(!user){needLogin();return;}
   if(!membershipActive()){toast(tr('memberExpiredTitle'));go('profile');return;}
@@ -2202,6 +2230,7 @@ async function sendRes(seats){
   if(!venue){toast(tr('reqVenue'));return;}
   if(!rdate){toast(lang==='bg'?'Изберете дата':'Choose a date');return;}
   if(!rtime){toast(lang==='bg'?'Въведете час':'Enter a time');return;}
+  { const te=resTimeError(rtime); if(te){toast(te);return;} }
   if(!(n>=1)){toast(lang==='bg'?'Изберете брой хора':'Choose the number of people');return;}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast(tr('reqEmail'));return;}
   if(!phone){toast(tr('reqPhone'));return;}

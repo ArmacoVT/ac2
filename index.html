@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=533"></script>
+<script src="config.js?v=534"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=533"></script>
+<script src="db.js?v=534"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1306,8 +1306,10 @@ function dateSelects(){
 // Гости от сайта: маса в ресторанта — само от определен час нататък (по подразбиране 17:00; сменя се от админа: Ресторант → „Гости от сайта — маси от“).
 // Членовете резервират от приложението по всяко време. Другите зали (Камерна зала, Галерия, Private room) нямат това ограничение.
 function rqFrom(){ const m=/^(\d{1,2}):(\d{2})/.exec(String(pT('restaurant.guest_from')||'17:00').trim()); const h=m?Math.min(23,+m[1]):17, mi=m?+m[2]:0; return {h,mi,min:h*60+mi,txt:String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')}; }
-function rqHourOpts(rest){ const f=rqFrom(); return '<option value="">--</option>'+Array.from({length:24},(_,h)=>h).filter(h=>!rest||h>=f.h).map(h=>`<option value="${String(h).padStart(2,'0')}">${String(h).padStart(2,'0')}</option>`).join(''); }
-function rqHours(f){ if(!f||!f.hh)return; const rest=f.place.value==='Ресторант', cur=f.hh.value; f.hh.innerHTML=rqHourOpts(rest); if([...f.hh.options].some(o=>o.value===cur))f.hh.value=cur; const h=document.getElementById('rq_fromhint'); if(h)h.style.display=rest?'':'none'; const st=document.getElementById('rq_tstar'); if(st)st.style.display=rest?'':'none'; }
+const RQ_LAST=22;   // (11.12.2026) ресторант: последен час за резервация 22:00
+function rqMins(f){ if(!f||!f.mm)return; const only=f.place.value==='Ресторант'&&+f.hh.value===RQ_LAST&&f.hh.value!==''; [...f.mm.options].forEach(o=>{o.disabled=only&&o.value!=='00';}); if(only)f.mm.value='00'; }
+function rqHourOpts(rest){ const f=rqFrom(); return '<option value="">--</option>'+Array.from({length:24},(_,h)=>h).filter(h=>!rest||(h>=f.h&&h<=RQ_LAST)).map(h=>`<option value="${String(h).padStart(2,'0')}">${String(h).padStart(2,'0')}</option>`).join(''); }
+function rqHours(f){ if(!f||!f.hh)return; const rest=f.place.value==='Ресторант', cur=f.hh.value; f.hh.innerHTML=rqHourOpts(rest); if([...f.hh.options].some(o=>o.value===cur))f.hh.value=cur; const h=document.getElementById('rq_fromhint'); if(h)h.style.display=rest?'':'none'; const st=document.getElementById('rq_tstar'); if(st)st.style.display=rest?'':'none'; rqMins(f); }
 function enquiryForm(){
   const sel=(n,opts)=>`<select name="${n}" class="sel">${opts}</select>`;
   const plBg=['Ресторант','Камерна зала','Галерия','Private room'], plEn=['Restaurant','Event Hall','Gallery','Private room'];
@@ -1317,9 +1319,9 @@ function enquiryForm(){
       <div><label>${t('place')}</label><select name="place" class="sel" onchange="document.getElementById('rq_stream').style.display=this.value==='Камерна зала'?'':'none';document.getElementById('rq_alg').style.display=this.value==='Ресторант'?'':'none';document.getElementById('rq_kids').style.display=this.value==='Ресторант'?'':'none';rqHours(this.form)">${places.map((p,i)=>`<option value="${esc(plBg[i])}">${esc(p)}</option>`).join('')}</select></div></div>
     <label class="chk" id="rq_stream" style="display:none;"><input type="checkbox" name="stream"/> <span>${L('Желая и <b>онлайн излъчване</b> на събитието — за публика извън залата; условията се уточняват с екипа.','I would also like the event <b>streamed online</b> — for an audience outside the hall; details agreed with the team.')}</span></label>
     <div class="r2"><div><label>${t('dateLbl')} *</label>${dateSelects()}</div><div><label>${t('timeLbl')}<span id="rq_tstar"> *</span></label>
-      <div style="display:flex;gap:6px;align-items:center;">${sel('hh',rqHourOpts(true))}<b style="opacity:.5">:</b>${sel('mm',['00','15','30','45'].map(m=>`<option value="${m}">${m}</option>`).join(''))}</div></div></div>
+      <div style="display:flex;gap:6px;align-items:center;">${sel('hh',rqHourOpts(true)).replace('<select','<select onchange="rqMins(this.form)"')}<b style="opacity:.5">:</b>${sel('mm',['00','15','30','45'].map(m=>`<option value="${m}">${m}</option>`).join(''))}</div></div></div>
     <div class="r2"><div><label>${t('people')} *</label>${sel('party',Array.from({length:8},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')+`<option value="9+">9+</option>`).replace('<select','<select onchange="document.getElementById(\'rq_big\').style.display=this.value===\'9+\'?\'block\':\'none\';kidsLimit(\'rq_kids\',this.value)"')}</div><div><label>${t('phone')} *</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+359 …"/></div></div>
-    <div class="hint" id="rq_fromhint" style="margin:-4px 0 10px;">${L('Маси в ресторанта за гости се запазват за часове от '+rqFrom().txt+' нататък. Членовете на клуба резервират от приложението по всяко време.','Restaurant tables for guests can be booked from '+rqFrom().txt+' onwards. Club members book in the app at any time.')}</div>
+    <div class="hint" id="rq_fromhint" style="margin:-4px 0 10px;">${L('Маси в ресторанта за гости се запазват за часове от '+rqFrom().txt+' до 22:00. Членовете на клуба резервират от приложението и за по-ранни часове.','Restaurant tables for guests can be booked from '+rqFrom().txt+' to 22:00. Club members can also book earlier hours in the app.')}</div>
     <div id="rq_big" class="msg ok" style="display:none;">${L('За групи над 8 души екипът на ресторанта ще се свърже с вас по телефона, за да уточните детайлите.','For groups of more than 8 the restaurant team will call you to arrange the details.')}</div>
     ${kidsBlock('rq_kids')}
     <div class="r2"><div><label>${t('name')} *</label><input name="name" required autocomplete="name"/></div><div><label>${t('email')} *</label><input name="email" type="email" required autocomplete="email"/></div></div>
@@ -1344,7 +1346,7 @@ async function submitEnquiry(f){
   if(!name||!email||!phone){setMsg('rq_msg',t('errFields'));return false;}
   if(!date||isNaN(new Date(date+'T00:00:00').getTime())){setMsg('rq_msg',L('Изберете дата.','Choose a date.'));return false;}
   if(date<todayIso()){setMsg('rq_msg',L('Датата е минала.','The date has passed.'));return false;}
-  if(f.place.value==='Ресторант'){ const fr=rqFrom(); if(!time){setMsg('rq_msg',L('Изберете час (от '+fr.txt+' нататък).','Choose a time ('+fr.txt+' or later).'));return false;} const tm=(+f.hh.value)*60+(+(f.mm.value||0)); if(tm<fr.min){setMsg('rq_msg',L('Маси за гости се запазват от '+fr.txt+' нататък.','Guest tables can be booked from '+fr.txt+' onwards.'));return false;} }
+  if(f.place.value==='Ресторант'){ const fr=rqFrom(); if(!time){setMsg('rq_msg',L('Изберете час (от '+fr.txt+' нататък).','Choose a time ('+fr.txt+' or later).'));return false;} const tm=(+f.hh.value)*60+(+(f.mm.value||0)); if(tm<fr.min){setMsg('rq_msg',L('Маси за гости се запазват от '+fr.txt+' нататък.','Guest tables can be booked from '+fr.txt+' onwards.'));return false;} if(tm>RQ_LAST*60){setMsg('rq_msg',L('Последният час за резервация е 22:00.','The last booking time is 22:00.'));return false;} }
   if(!validEmail(email)){setMsg('rq_msg',t('errEmail'));return false;}
   if(!validPhone(phone)){setMsg('rq_msg',t('errPhone'));return false;}
   if(!f.consent.checked){setMsg('rq_msg',t('errConsent'));return false;}
