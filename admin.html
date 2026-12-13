@@ -190,8 +190,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="legal.js"></script>
-<script src="config.js?v=534"></script>
-<script src="db.js?v=534"></script>
+<script src="config.js?v=535"></script>
+<script src="db.js?v=535"></script>
 <script>
 const MEMBERS=[{id:'founder',t:'Founder'},{id:'founding',t:'Founding Member'},{id:'club',t:'Club Member'},{id:'alumni',t:'Alumni Member'},{id:'corporate',t:'Corporate Member'}];
 const FORMATS=['culture','table','conversation','community','online'];
@@ -2815,6 +2815,9 @@ function pubEventBlock(e){
     ${can('featured')?`<label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:10px;"><input type="checkbox" id="f_pub_featured" ${p.featured?'checked':''} style="width:auto;"/> ★ Акцент — показва се най-горе в приложението и на сайта</label>
     <p class="muted" style="margin:4px 0 0;font-size:12px;">Цветна лента над „Предстоящи“ със снимката, датата и „след колко дни“. Най-много 3 наведнъж (най-близките по дата); маха се сама след края на събитието. На сайта излиза само ако събитието не е „само за членове“.</p>`:`<input type="hidden" id="f_pub_featured" value="${p.featured?'1':''}"/>`}
     <div class="row2" style="margin-top:8px;"><div><label>Категория (етикет на картата)</label><select id="f_pub_cat">${PUB_CATS.map(c=>`<option value="${c[0]}" ${(p.category||'')===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></div></div>
+    <div class="row2" style="margin-top:8px;"><div><label>Надпис за цената (по избор) — излиза вместо „Безплатно“</label><input id="f_pub_price_note" maxlength="80" placeholder="напр. Куверт 60 € · плаща се на място" value="${esc(p.price_note||'')}"/></div>
+      <div><label>Същият надпис на английски (по избор)</label><input id="f_pub_price_note_en" maxlength="80" placeholder="e.g. Cover charge 60 € · paid at the venue" value="${esc(p.price_note_en||'')}"/></div></div>
+    <p class="muted" style="margin:4px 0 0;font-size:12px;">За събития без билет, но с куверт/консумация на място. Показва се в приложението и на сайта, когато цената на билета е 0. Резервацията остава без онлайн плащане. Празно = „Безплатно“.</p>
     <label style="margin-top:8px;">Заглавие на английски (по избор)</label><input id="f_pub_title_en" value="${esc(p.title_en||'')}"/>
     <label style="margin-top:8px;">Кратко описание на английски (по избор; за картата)</label><textarea id="f_pub_desc_en" rows="3">${esc(p.desc_en||'')}</textarea>
     ${bi('f_pub_long','Пълно описание — показва се, когато събитието се отвори (сайт и приложение). Празен ред = нов абзац.',p.long,8)}
@@ -2834,7 +2837,7 @@ function grabPub(){
   const mo=document.getElementById('f_pub_members_only'), gf=document.getElementById('f_pub_gfrom');
   if(!mo)return null;
   const ch=g('f_cancel_h');
-  return {formats:[...document.querySelectorAll('#f_formats input[data-fmt]:checked')].map(c=>c.dataset.fmt).filter(f=>f!==g('f_format')),entry:(g('f_pub_entry')||'ticket'),fit:(document.getElementById('f_pub_fit')&&document.getElementById('f_pub_fit').checked)?'cover':'',table_after:(g('f_table_after')||'auto'),members_only:mo.checked,featured:(()=>{const f=document.getElementById('f_pub_featured');return !!(f&&(f.type==='checkbox'?f.checked:f.value==='1'));})(),guests:!!draftGuests,guest_from:(draftGuests&&gf)?(gf.dataset.iso||''):'',cancel_hours:(ch===''?null:Math.max(0,parseInt(ch,10)||0)),slots:cleanSlots(),halls:cleanHalls(),kid_tiers:cleanKidTiers(),max_party:(()=>{const v=parseInt(g('f_max_party'),10);return v>0?Math.min(50,v):null;})(),category:g('f_pub_cat'),title_en:g('f_pub_title_en'),desc_en:g('f_pub_desc_en'),
+  return {formats:[...document.querySelectorAll('#f_formats input[data-fmt]:checked')].map(c=>c.dataset.fmt).filter(f=>f!==g('f_format')),entry:(g('f_pub_entry')||'ticket'),fit:(document.getElementById('f_pub_fit')&&document.getElementById('f_pub_fit').checked)?'cover':'',table_after:(g('f_table_after')||'auto'),members_only:mo.checked,featured:(()=>{const f=document.getElementById('f_pub_featured');return !!(f&&(f.type==='checkbox'?f.checked:f.value==='1'));})(),guests:!!draftGuests,guest_from:(draftGuests&&gf)?(gf.dataset.iso||''):'',cancel_hours:(ch===''?null:Math.max(0,parseInt(ch,10)||0)),slots:cleanSlots(),halls:cleanHalls(),kid_tiers:cleanKidTiers(),max_party:(()=>{const v=parseInt(g('f_max_party'),10);return v>0?Math.min(50,v):null;})(),category:g('f_pub_cat'),price_note:g('f_pub_price_note').trim().slice(0,80),price_note_en:g('f_pub_price_note_en').trim().slice(0,80),title_en:g('f_pub_title_en'),desc_en:g('f_pub_desc_en'),
     long:bi('f_pub_long'),participants:bi('f_pub_part'),curator:bi('f_pub_curator'),authors:bi('f_pub_authors'),visit:bi('f_pub_visit'),ticket_url:g('f_pub_ticket'),gallery:draftPubGal.slice()};
 }
 function putPub(p){
@@ -2844,7 +2847,7 @@ function putPub(p){
   const ft=document.getElementById('f_pub_fit'); if(ft)ft.checked=p.fit==='cover';
   document.querySelectorAll('#f_formats input[data-fmt]').forEach(c=>{c.checked=Array.isArray(p.formats)&&p.formats.includes(c.dataset.fmt);});
   const gf=document.getElementById('f_pub_gfrom'); if(gf){gf.dataset.iso=p.guest_from||'';gf.value=p.guest_from?isoToBg(p.guest_from):'';}
-  s('f_pub_cat',p.category);s('f_max_party',(p.max_party?String(p.max_party):''));s('f_cancel_h',(p.cancel_hours==null?'':String(p.cancel_hours)));s('f_table_after',p.table_after||'auto');s('f_pub_entry',p.entry||'ticket');s('f_pub_title_en',p.title_en);s('f_pub_desc_en',p.desc_en);s('f_pub_ticket',p.ticket_url);
+  s('f_pub_cat',p.category);s('f_max_party',(p.max_party?String(p.max_party):''));s('f_cancel_h',(p.cancel_hours==null?'':String(p.cancel_hours)));s('f_table_after',p.table_after||'auto');s('f_pub_entry',p.entry||'ticket');s('f_pub_price_note',p.price_note);s('f_pub_price_note_en',p.price_note_en);s('f_pub_title_en',p.title_en);s('f_pub_desc_en',p.desc_en);s('f_pub_ticket',p.ticket_url);
   ['part','curator','authors','visit','long'].forEach((k,i)=>{const v=p[['participants','curator','authors','visit','long'][i]]||{};s('f_pub_'+k+'_bg',v.bg);s('f_pub_'+k+'_en',v.en);});
 }
 async function pubGalAdd(input){

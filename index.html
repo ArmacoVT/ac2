@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=534"></script>
+<script src="config.js?v=535"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=534"></script>
+<script src="db.js?v=535"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -588,7 +588,9 @@ function evStartTs(dIso,time){ if(!dIso)return null; const p=dIso.split('-').map
 function slotClosed(e,time){ if(e.end_date&&e.end_date!==e.date){ const t=evStartTs(e.end_date,null); return t!=null&&Date.now()>t; } const t=evStartTs(e.date,time); return t!=null&&Date.now()>t; }
 function salesClosed(e){ const sl=evSlots(e); return sl.length?sl.every(x=>slotClosed(e,x.time)):slotClosed(e,e.time); }
 function isUpcoming(e){ return !isPast(e)&&!e.archive_only; }
-function fmtPrice(e){ if(e.pub&&e.pub.entry==='free')return L('Свободен вход','Free entry'); if(!(e.price>0))return t('free'); { const hl=evHalls(e); if(hl.length){ const mn=Math.min(...hl.map(h=>h.price)), mx=Math.max(...hl.map(h=>h.price)); return (mx>mn?L('от ','from '):'')+(Math.round(mn*100)/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB')+' '+t('lv'); } } return (Math.round(e.price*100)/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB')+' '+t('lv'); }
+// (13.12.2026) надпис за цената от админа (напр. „Куверт 60 € · плаща се на място“) — вместо „Безплатно“, когато билетът е 0
+function priceNote(e){ if(!e||!e.pub||e.price>0)return ''; const bg=String(e.pub.price_note||'').trim(), en=String(e.pub.price_note_en||'').trim(); return lang==='bg'?bg:(en||bg); }
+function fmtPrice(e){ if(priceNote(e))return priceNote(e); if(e.pub&&e.pub.entry==='free')return L('Свободен вход','Free entry'); if(!(e.price>0))return t('free'); { const hl=evHalls(e); if(hl.length){ const mn=Math.min(...hl.map(h=>h.price)), mx=Math.max(...hl.map(h=>h.price)); return (mx>mn?L('от ','from '):'')+(Math.round(mn*100)/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB')+' '+t('lv'); } } return (Math.round(e.price*100)/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB')+' '+t('lv'); }
 
 // ---------- Категории / направления ----------
 const CATS={exhibition:['Изложба','Exhibition'],theatre:['Театър','Theatre'],concert:['Концерт','Concert'],dance:['Танц','Dance'],performance:['Пърформанс','Performance'],discussion:['Дискусия','Discussion'],film:['Кино','Film'],dinner:['Тематична вечеря','Themed dinner'],other:['Събитие','Event']};
@@ -638,7 +640,7 @@ function evCard(e,dark){
       <div class="when">${esc(evWhen(e,true))}${e.place?' · '+esc(placeT(e.place)):''}</div>
       <h3><a href="#/event/${esc(e.id)}" style="text-decoration:none;color:inherit;">${esc(evTitle(e))}</a></h3>
       ${evDesc(e)?`<div class="desc">${esc(evDesc(e))}</div>`:''}
-      <div class="ft"><span class="price">${(isDinner(e)&&!(e.price>0))?'':esc(fmtPrice(e))}</span>
+      <div class="ft"><span class="price">${(isDinner(e)&&!(e.price>0)&&!priceNote(e))?'':esc(fmtPrice(e))}</span>
         ${soldOutPub(e)&&a.kind!=='details_click'?`<span class="btn sm ghost" style="cursor:default;opacity:.75;">${L('Продадено','Sold out')}</span>`:`<a class="btn sm ${dark?'gilt':''}" href="${esc(a.href)}" ${a.ext?'target="_blank" rel="noopener"':''} onclick="track('${a.kind}',{event_id:'${esc(e.id)}'})">${esc(a.label)}</a>`}</div>
     </div></div>`;
 }
@@ -1134,7 +1136,7 @@ function bookingBox(e){
       ${evSlots(e).length?`<div><label>${L('Час','Time')} *</label><div class="selrow" id="bk_slots">${(()=>{ const firstFree=evSlots(e).findIndex(s=>{const l=slotLeft(e,s.time);return !slotClosed(e,s.time)&&(l===null||l>0);}); return evSlots(e).map((s,i)=>{ const l=slotLeft(e,s.time), full=l!==null&&l<=0; if(slotClosed(e,s.time))return `<button type="button" class="achip" disabled style="opacity:.45;cursor:default;" title="${L('Продажбата приключи','Sales closed')}">${esc(s.time)} · ${L('приключи','closed')}</button>`; return full?`<button type="button" class="achip" disabled style="opacity:.45;cursor:default;text-decoration:line-through;" title="${L('Продадено','Sold out')}">${esc(s.time)} · ${L('продадено','sold out')}</button>`:`<button type="button" class="achip ${i===firstFree?'on':''}" data-slot="${esc(s.time)}" onclick="[...this.parentNode.children].forEach(c=>c.classList.remove('on'));this.classList.add('on')">${esc(s.time)}</button>`; }).join(''); })()}</div></div>`:''}
       ${halls.length?`<div><label>${L('Зала','Room')} *</label><div class="selrow" id="bk_halls">${halls.map(h=>{ const l=hallLeft(e,h), full=l!==null&&l<=0; return full?`<button type="button" class="achip" disabled style="opacity:.45;cursor:default;text-decoration:line-through;" title="${L('Няма свободни места','No seats left')}">${esc(h.name)} · ${L('изчерпана','full')}</button>`:`<button type="button" class="achip ${h===hall0?'on':''}" data-hall="${esc(h.name)}" data-price="${h.price}" onclick="hallPick(this)">${esc(h.name)} · ${esc(money(h.price))}${l!==null&&l<=10?' · '+L('остават '+l,l+' left'):''}</button>`; }).join('')}</div><div class="hint" style="margin:6px 0 0;">${L('Цената е на човек според избраната зала.','The price is per person for the selected room.')}</div></div>`:''}
       <div><label>${t('seats')}</label><div style="display:flex;align-items:center;gap:14px;">${(isDinner(e)&&unit>0)?`<input name="party" type="number" inputmode="numeric" min="1" max="${maxParty(e)}" value="1" style="width:110px;" oninput="bkTotal(this.form)"/>`:`<select name="party" class="sel" style="width:110px;" onchange="bkTotal(this.form);const b=document.getElementById('bk_big');if(b)b.style.display=this.value==='9+'?'block':'none'">${Array.from({length:bigAllowed(e)?Math.min(8,maxParty(e)):maxParty(e)},(_,i)=>`<option>${i+1}</option>`).join('')}${bigAllowed(e)?`<option value="9+">9+</option>`:''}</select>`}
-        ${unit>0?`<span style="font-family:var(--serif);font-size:22px;color:var(--cream);">= <b id="bk_total">${esc(halls.length?money(unit):fmtPrice(e))}</b></span>`:`<span class="hint" style="margin:0">${t('free')}</span>`}</div></div>
+        ${unit>0?`<span style="font-family:var(--serif);font-size:22px;color:var(--cream);">= <b id="bk_total">${esc(halls.length?money(unit):fmtPrice(e))}</b></span>`:`<span class="hint" style="margin:0">${esc(priceNote(e)||t('free'))}</span>`}</div></div>
       ${isDinner(e)?kidsBlock('bk_kids','bkTotal(this.form)',unit>0,tiers):''}
       ${restManual(e)?restPayBlock():''}
       ${bigAllowed(e)?`<div id="bk_big" class="msg ok" style="display:none;">${L('За групи над 8 души екипът ще се свърже с вас по телефона, за да уточните детайлите.','For groups of more than 8 the team will call you to arrange the details.')}</div>`:''}

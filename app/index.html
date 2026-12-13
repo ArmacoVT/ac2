@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=534"></script>
+<script src="../config.js?v=535"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=534"></script>
+<script src="../db.js?v=535"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1140,7 +1140,7 @@ function eventCard(e,i){
   const media=e.image_url?posterHtml(e):'';
   const vid=e.video_url?`<video class="evvideo" src="${esc(e.video_url)}" controls preload="metadata" playsinline onclick="event.stopPropagation()"></video>`:'';
   const cal=(!past&&e.date)?`<button class="chip" onclick="event.stopPropagation();addToCalendar('${e.id}')">${tr('addCal')}</button>`:'';
-  const priceTag=e.price>0?`<div style="margin-top:6px;color:var(--gold);font-weight:600;font-size:13px;">${lang==='bg'?'Билет':'Ticket'}: ${priceFrom(e)}</div>`:(evEntry(e)==='free'?`<div style="margin-top:6px;color:#507044;font-size:13px;">${lang==='bg'?'Свободен вход — без резервация':'Free entry — no reservation needed'}</div>`:(e.price===0?`<div style="margin-top:6px;color:#507044;font-size:13px;">${lang==='bg'?'Безплатно':'Free'}</div>`:''));
+  const priceTag=e.price>0?`<div style="margin-top:6px;color:var(--gold);font-weight:600;font-size:13px;">${lang==='bg'?'Билет':'Ticket'}: ${priceFrom(e)}</div>`:priceNote(e)?noteTag(e):(evEntry(e)==='free'?`<div style="margin-top:6px;color:#507044;font-size:13px;">${lang==='bg'?'Свободен вход — без резервация':'Free entry — no reservation needed'}</div>`:(e.price===0?`<div style="margin-top:6px;color:#507044;font-size:13px;">${lang==='bg'?'Безплатно':'Free'}</div>`:''));
   const si=(!past&&evEntry(e)!=='free')?seatInfoText(e):'';
   const siCol=soldOut?'#82303d':((left!==null&&left<=10)?'#6b6b63':'#507044');
   const seatTag=si?`<div style="margin-top:4px;color:${siCol};font-size:12px;">${si}</div>`:'';
@@ -1169,7 +1169,7 @@ function eventView(id){
       <div class="t">${esc(evFmtLabel(e))}${past?' · '+T('минало','past'):''}</div>
       <h3 style="font-size:22px;line-height:1.2;">${esc((lang==='en'&&p.title_en)?p.title_en:e.title)}</h3>
       <div class="m">${evMeta(e)}</div>
-      ${e.price>0?`<div style="margin-top:6px;color:var(--gold);font-weight:600;font-size:13px;">${T('Билет','Ticket')}: ${priceFrom(e)}</div>`:(e.price===0?`<div style="margin-top:6px;color:#507044;font-size:13px;">${T('Безплатно','Free')}</div>`:'')}
+      ${e.price>0?`<div style="margin-top:6px;color:var(--gold);font-weight:600;font-size:13px;">${T('Билет','Ticket')}: ${priceFrom(e)}</div>`:priceNote(e)?noteTag(e):(e.price===0?`<div style="margin-top:6px;color:#507044;font-size:13px;">${T('Безплатно','Free')}</div>`:'')}
       ${!past&&seatInfoText(e)?`<div style="margin-top:4px;color:#507044;font-size:12px;">${seatInfoText(e)}</div>`:''}
       ${tagPills(e.tags)}
       <div class="row" style="margin-top:12px;">${rowHtml}</div>
@@ -1434,7 +1434,7 @@ function updateBuy(id){
   const ph=bookTier==='physical'?pickedHall(id):null; const unit=ph?ph.price:tierPrice(e,bookTier);
   const kT=bookTier==='physical'?evKidTiers(e):[]; const kBox=document.getElementById('bkids_'+id); const kAges=kBox?[...kBox.querySelectorAll('[data-kage]')].map(x=>x.value).slice(0,kidsN):[];
   let total=unit*(party-kidsN); for(let i=0;i<kidsN;i++)total+=kidPrice(kAges[i],kT,unit);
-  const bt=document.getElementById('bt_'+id); if(bt)bt.textContent=total>0?fmtPrice(total):(lang==='bg'?'Безплатно':'Free');
+  const bt=document.getElementById('bt_'+id); if(bt)bt.textContent=total>0?fmtPrice(total):(priceNote(e)||(lang==='bg'?'Безплатно':'Free'));
   const btn=document.getElementById('buybtn_'+id); if(btn){btn.disabled=false;btn.onclick=()=>confirmBuy(id);btn.textContent=total>0?((bookTier==='physical'&&restManual(e))?(lang==='bg'?'Изпрати заявка · '+fmtPrice(total):'Send request · '+fmtPrice(total)):(lang==='bg'?'Купи билет · '+fmtPrice(total):'Buy · '+fmtPrice(total))):(lang==='bg'?'Запази':'Book');}
 }
 function closeBook(){
@@ -1534,6 +1534,9 @@ async function finishBooking(id,bname,pending){
 const evT=e=>(lang==='en'&&e&&e.pub&&e.pub.title_en)?e.pub.title_en:((e&&e.title)||'');
 const evD=e=>(lang==='en'&&e&&e.pub&&e.pub.desc_en)?e.pub.desc_en:((e&&e.description)||'');
 const evEntry=e=>(e&&e.pub&&e.pub.entry)||'ticket';   // ticket | rsvp | free
+// (13.12.2026) надпис за цената от админа (напр. „Куверт 60 € · плаща се на място“) — вместо „Безплатно“, когато билетът е 0
+const priceNote=e=>{ if(!e||!e.pub||e.price>0)return ''; const bg=String(e.pub.price_note||'').trim(), en=String(e.pub.price_note_en||'').trim(); return lang==='bg'?bg:(en||bg); };
+const noteTag=e=>`<div style="margin-top:6px;color:var(--gold);font-weight:600;font-size:13px;">${esc(priceNote(e))}</div>`;
 // ---- Нативен Stripe (в приложението): системният лист за плащане с Apple Pay / Google Pay + карта ----
 // Плъгин @capacitor-community/stripe. Ако го няма (стара версия на приложението/уеб) → уеб формата по-долу.
 // Stripe.js — зарежда се при нужда (не в началото, за да не блокира екрана при бавна връзка)
