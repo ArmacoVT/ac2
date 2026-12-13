@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=536"></script>
+<script src="../config.js?v=537"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=536"></script>
+<script src="../db.js?v=537"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -3469,11 +3469,17 @@ function applyReveal(){
     _revealIO=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('shown');_revealIO.unobserve(en.target);}});},{threshold:0.06});
     const vh=window.innerHeight||800;
     document.querySelectorAll('#app .ev, #app .uprow').forEach(el=>{
-      if(el.classList.contains('sr')||el.classList.contains('shown'))return;
+      if(el.classList.contains('shown'))return;
+      // (13.12.2026) вече скрит от предишно извикване → наблюдаваме го ПАК. Преди се пропускаше, а старият наблюдател вече е спрян
+      // (две прерисувания едно след друго при старт) → редът оставаше невидим завинаги: празни места в „Предстоящи“.
+      if(el.classList.contains('sr')){ _revealIO.observe(el); return; }
       const r=el.getBoundingClientRect();
       if(r.top < vh*0.9)return; // вече се вижда → без скрол-анимация
       el.classList.add('sr'); _revealIO.observe(el);
     });
+    // предпазна мрежа: каквото е на екрана, но е останало скрито — показва се след миг
+    clearTimeout(window._revealSafe);
+    window._revealSafe=setTimeout(()=>{ try{ const h=window.innerHeight||800; document.querySelectorAll('#app .sr:not(.shown)').forEach(el=>{ const r=el.getBoundingClientRect(); if(r.top<h&&r.bottom>0)el.classList.add('shown'); }); }catch(e){} },900);
   }catch(e){}
 }
 // плъзване наляво на резервация → отказ
