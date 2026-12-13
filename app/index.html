@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=535"></script>
+<script src="../config.js?v=536"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=535"></script>
+<script src="../db.js?v=536"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -2676,6 +2676,7 @@ function profile(){
   const expiredBanner=(!active&&user.membership_until)?`<div class="ev" style="border:1px solid #82303d;margin-bottom:12px;"><h3 style="font-size:15px;color:#82303d;">${tr('memberExpiredTitle')}</h3><div class="m" style="color:#82303d;margin-top:3px;">${tr('memberExpiredMsg')}</div></div>`:'';
   return topbar(tr('profile'))+`<div class="page">
     ${expiredBanner}
+    ${canOcc()?`<div class="ev" onclick="go('occupancy')" style="margin-bottom:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;"><div><h3 style="font-size:15px;margin:0;">${lang==='bg'?'Заетост на събитията':'Event occupancy'}</h3><div style="color:var(--mid);font-size:12px;">${lang==='bg'?'Колко места са заети за предстоящите събития':'Seats taken for upcoming events'}</div></div><span style="color:var(--mid);">›</span></div>`:''}
     ${canDoor()?`<div class="ev" onclick="go('door')" style="margin-bottom:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;"><div><h3 style="font-size:15px;margin:0;">${lang==='bg'?'Вход · скенер':'Door · scanner'}</h3><div style="color:var(--mid);font-size:12px;">${lang==='bg'?'Сканирай членска карта и отбележи присъствие':'Scan a membership card and check in'}</div></div><span style="font-size:20px;">›</span></div>`:''}
     ${isStaffView()?`<div class="ev" style="margin-bottom:12px;"><h3 style="font-size:15px;">${lang==='bg'?'Служебен акаунт':'Staff account'}</h3><p style="color:var(--mid);font-size:13px;">${lang==='bg'?'Без членство — достъп за преглед и до админ панела според правата ти.':'No membership — read-only access and admin panel per your permissions.'}</p></div>`:memberCard()}
     <div style="text-align:center;color:var(--muted);font-size:12px;margin-top:10px;">${esc(user.email)}</div>
@@ -3227,6 +3228,23 @@ function ticketView(resId){
 // ================= РЕЖИМ „ВХОД“ (скенер на вратата) =================
 const canDoor=()=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user.perms.includes('reservations')));
 let _doorStream=null,_doorRaf=0,_doorLast='',_doorBusy=false;
+// (13.12.2026) ЗАЕТОСТ НА СЪБИТИЯТА — за хора с право „occupancy“ (или админ). Само бройки (заявени + потвърдени места), без имена.
+const canOcc=()=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user.perms.includes('occupancy')&&(!user.perms_until||user.perms_until>=todayISO())));
+function occView(){
+  const bg=lang==='bg', title=bg?'Заетост на събитията':'Event occupancy';
+  if(!canOcc())return topbar(title)+`<div class="page"><div class="ev">${bg?'Нямате право за този екран.':'No permission.'}</div></div>`;
+  const today=todayISO();
+  const list=EVENTS.filter(e=>e.date&&!e.archive_only&&!isPast(e)).sort((a,b)=>(evKey(a)<evKey(b)?-1:1));
+  const rows=list.map(e=>{ const n=TAKEN[e.id]||0, cap=Number(e.capacity)||0, pct=cap?Math.min(100,Math.round(n/cap*100)):0;
+    return `<div onclick="go('event/${e.id}')" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;">
+      <div style="min-width:0;"><div style="font-weight:600;font-size:14px;line-height:1.3;">${esc(evT(e))}</div>
+        <div style="color:var(--mid);font-size:12px;margin-top:2px;">${e.date===today?`<b style="color:var(--gold);">${bg?'Днес':'Today'}</b>`:isoToEu(e.date)}${e.time?' · '+esc(e.time):''}${e.place?' · '+esc(e.place):''}</div></div>
+      <div style="text-align:right;white-space:nowrap;min-width:84px;"><b style="font-size:15px;">${n}${cap?' / '+cap:''}</b>
+        ${cap?`<div style="height:5px;border-radius:3px;background:var(--line);margin-top:5px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${pct>=90?'#82303d':'#507044'};"></div></div>`:`<div style="color:var(--mid);font-size:11px;">${bg?'места':'seats'}</div>`}</div></div>`; }).join('');
+  return topbar(title)+`<div class="page">
+    <p style="color:var(--mid);font-size:12px;margin:0 0 6px;line-height:1.4;">${bg?'Заети места (заявени + потвърдени) / капацитет. Дръпни надолу за обновяване.':'Seats taken (requested + confirmed) / capacity. Pull down to refresh.'}</p>
+    ${rows?`<div class="ev" style="padding:2px 16px;">${rows}</div>`:`<div class="ev">${bg?'Няма предстоящи събития.':'No upcoming events.'}</div>`}</div>`;
+}
 function doorView(){
   if(!canDoor())return topbar(lang==='bg'?'Вход':'Door')+`<div class="page"><div class="ev">${lang==='bg'?'Нямате право за този екран.':'No permission.'}</div></div>`;
   return topbar(lang==='bg'?'Вход · скенер':'Door · scanner')+`<div class="page">
@@ -3423,6 +3441,7 @@ function renderPath(path,q,parts){
   else if(path==='account'){html=accountView();active='profile';}
   else if(path==='nominate'){html=appForm('nominate');active='profile';}
   else if(path==='company'){html=companyView();active='profile';}
+  else if(path==='occupancy'){html=occView();active='profile';}
   else if(path==='door'){html=doorView();active='profile';setTimeout(doorStart,50);}
   else if(path.startsWith('ticket/')){html=ticketView(path.slice(7));active='profile';}
   else if(path.startsWith('event/')){html=eventView(path.slice(6));active='events';}
