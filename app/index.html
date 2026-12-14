@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=551"></script>
+<script src="../config.js?v=552"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=551"></script>
+<script src="../db.js?v=552"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1365,7 +1365,11 @@ const restBank=()=>{ const g=(typeof PUB!=='undefined'&&PUB&&PUB.general)||{}; c
 function pmPick(b){ b.parentNode.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b)); const h=b.closest('.pmbox').querySelector('.pmhint'); if(h)h.textContent=pmHint(b.dataset.pm); try{hap('select');}catch(e){} try{ const id=(b.parentNode.id||'').replace(/^pm_/,''); if(id)updateBuy(id); }catch(e){} }
 const pmHint=pm=>pm==='card'?(lang==='bg'?'Плащате сега с карта (защитена форма на myPOS). Мястото се потвърждава веднага.':'You pay now by card (secure myPOS form). Your seat is confirmed immediately.'):pm==='bank'?(lang==='bg'?'След изпращане ще видите сметката и основанието. Билетът се потвърждава, след като преводът постъпи.':'After sending you will see the bank details and reference. The ticket is confirmed once the transfer arrives.'):(lang==='bg'?'Екипът ще потвърди заявката. Плащате в ресторанта.':'The team will confirm your request. You pay at the restaurant.');
 // (15.12.2026) карта през myPOS — показва се, когато е включена в админа (Публичен сайт → Общи → „Ресторант — плащане с карта“)
-const restCardOn=()=>{ const v=(typeof PUB!=='undefined'&&PUB&&PUB.general)?PUB.general.rest_card:false; return v===true||v==='true'||v===1; };
+// ТЕСТ преди пускане: „Карта“ се вижда само на това устройство, ако е отворено веднъж с ?cardtest=1 (изключва се с ?cardtest=0),
+// или за администратор, когато в админа е включено „тест само за администратори“. Останалите не виждат нищо.
+(function(){ try{ const q=new URLSearchParams(location.search).get('cardtest'); if(q==='1')localStorage.setItem('ac2_cardtest','1'); else if(q==='0')localStorage.removeItem('ac2_cardtest'); }catch(e){} })();
+const cardTest=()=>{ try{ return localStorage.getItem('ac2_cardtest')==='1'; }catch(e){ return false; } };
+const restCardOn=()=>{ const g=(typeof PUB!=='undefined'&&PUB&&PUB.general)||{}, on=v=>v===true||v==='true'||v===1; return on(g.rest_card)||cardTest()||(on(g.rest_card_test)&&!!user&&user.role==='admin'); };
 function restPayBlock(id){ const b=restBank(), bg=lang==='bg', card=restCardOn(); return `<div class="pmbox" style="margin:8px 0 10px;"><div style="font-size:13px;color:var(--mid);margin-bottom:6px;">${bg?'Начин на плащане':'Payment method'}</div><div class="selrow" id="pm_${id}" style="margin:0 0 6px;">${card?`<button type="button" class="chip on" data-pm="card" onclick="pmPick(this)">${bg?'Карта':'Card'}</button>`:''}<button type="button" class="chip${card?'':' on'}" data-pm="onsite" onclick="pmPick(this)">${bg?'На място':'At the restaurant'}</button>${b.iban?`<button type="button" class="chip" data-pm="bank" onclick="pmPick(this)">${bg?'Банков превод':'Bank transfer'}</button>`:''}</div><div class="pmhint" style="font-size:12px;color:var(--muted);">${pmHint(card?'card':'onsite')}</div></div>`; }
 // (15.12.2026) Карта през myPOS — формата е ВЪТРЕ в прозореца за билет (Embedded Checkout), както при Stripe.
 // Плащането се потвърждава от сървъра (известие от myPOS → функция mypos-notify); тук само чакаме резервацията да стане платена.

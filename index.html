@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=551"></script>
+<script src="config.js?v=552"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=551"></script>
+<script src="db.js?v=552"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1297,7 +1297,10 @@ async function mountMyposSite(f,b,m){
 }
 window.addEventListener('pagehide',()=>{ if(_myposSite&&!_myposSite.paid)myposAbandon(_myposSite.m); });
 window.addEventListener('hashchange',()=>{ if(_myposSite&&!_myposSite.paid){ myposAbandon(_myposSite.m); } _myposSite=null; });
-const restCardOn=()=>{ const v=pV('general.rest_card'); return v===true||v==='true'||v===1; };   // (15.12.2026) карта през myPOS — включва се от админа
+// ТЕСТ преди пускане: „Карта“ се вижда само на това устройство, ако сайтът е отворен веднъж с ?cardtest=1 (изключва се с ?cardtest=0)
+(function(){ try{ const q=new URLSearchParams(location.search).get('cardtest'); if(q==='1')localStorage.setItem('ac2_cardtest','1'); else if(q==='0')localStorage.removeItem('ac2_cardtest'); }catch(e){} })();
+const cardTest=()=>{ try{ return localStorage.getItem('ac2_cardtest')==='1'; }catch(e){ return false; } };
+const restCardOn=()=>{ const v=pV('general.rest_card'); return v===true||v==='true'||v===1||cardTest(); };   // (15.12.2026) карта през myPOS — включва се от админа
 const pmCardHint=()=>L('Плащате сега с карта (защитена форма на myPOS). Мястото се потвърждава веднага и билетът идва по имейл.','You pay now by card (secure myPOS form). Your seat is confirmed immediately and the ticket is e-mailed.');
 function pmPick(b){ b.parentNode.querySelectorAll('.achip').forEach(x=>x.classList.toggle('on',x===b)); const h=document.getElementById('bk_pmhint'); if(h)h.textContent=b.dataset.pm==='card'?pmCardHint():b.dataset.pm==='bank'?L('След изпращане ще видите сметката и основанието за превода. Билетът идва по имейл, след като преводът постъпи и екипът потвърди.','After sending you will see the bank details and payment reference. The ticket is e-mailed once the transfer arrives and the team confirms.'):L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.'); }
 function restPayBlock(){ const b=restBank(), card=restCardOn(); return `<div><label>${L('Начин на плащане','Payment method')} *</label><div class="selrow" id="bk_pm" style="margin-bottom:6px;">${card?`<button type="button" class="achip on" data-pm="card" onclick="pmPick(this)">${L('Карта','Card')}</button>`:''}<button type="button" class="achip${card?'':' on'}" data-pm="onsite" onclick="pmPick(this)">${L('На място в ресторанта','At the restaurant')}</button>${b.iban?`<button type="button" class="achip" data-pm="bank" onclick="pmPick(this)">${L('Банков превод','Bank transfer')}</button>`:''}</div><div class="hint" id="bk_pmhint" style="margin:0 0 8px;">${card?pmCardHint():L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.')}</div></div>`; }
