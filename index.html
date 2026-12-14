@@ -422,7 +422,7 @@
   .subnav a.on{background:var(--dark);border-color:var(--dark);color:var(--ondark);}
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--dark);color:var(--ondark);padding:12px 18px;border-radius:12px;font-size:14px;z-index:160;opacity:0;pointer-events:none;transition:opacity .25s;}
   .toast.show{opacity:1;}
-  .legal .body{max-width:820px;}
+  .legal .body{max-width:820px;white-space:pre-line;line-height:1.65;}
   .plans{display:flex;flex-direction:column;gap:8px;} .plan{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line-soft);border-radius:12px;background:var(--card);cursor:pointer;} .plan.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset;} .plan input{margin-top:3px;} .lbl{display:block;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--mid);margin:0 0 6px;}
   .kv{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-soft);} .kv .k{width:120px;color:var(--mid);font-size:13px;flex:none;} .kv .v{font-size:15px;}
   /* формата за билети (беше .kv → на телефон се свиваше в дясна колона) */
@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=548"></script>
+<script src="config.js?v=551"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=548"></script>
+<script src="db.js?v=551"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -722,8 +722,8 @@ function footer(){
       <div><h4>AC²</h4>${NAV().filter(n=>n.id).map(n=>`<a href="#/${n.id}">${esc(n.l)}</a>`).join('')}</div>
       <div><h4>${t('install')}</h4><div class="v" style="font-size:13px;">${esc(pT('home.app.body'))}</div>${storeButtons('gilt sm')}</div>
     </div>
-    <div class="copy"><div>© ${new Date().getFullYear()} American College Arcus Club</div>
-      <div><a href="#/legal/terms">${t('legal')}</a><a href="#/legal/privacy">${t('privacy')}</a><a href="#/legal/cookies">${t('cookies')}</a>${on('general.nav.login')?`<a href="${esc(APP_URL)}">${t('login')}</a>`:''}</div></div>
+    <div class="copy"><div>© ${new Date().getFullYear()} American College Arcus Club · „Американски колеж Аркус“ АД, ЕИК 104693193${restCompany()?`<br><span style="opacity:.85;">${L('Ресторант AC² Table','Restaurant AC² Table')}: ${esc(restCompany())}</span>`:''}</div>
+      <div><a href="#/legal/terms">${t('legal')}</a><a href="#/legal/payments">${L('Плащане, доставка и отказ','Payment, delivery, cancellation')}</a><a href="#/legal/privacy">${t('privacy')}</a><a href="#/legal/cookies">${t('cookies')}</a>${on('general.nav.login')?`<a href="${esc(APP_URL)}">${t('login')}</a>`:''}</div></div>
   </div>`;
 }
 </script>
@@ -1144,6 +1144,7 @@ function bookingBox(e){
       <div class="r2"><div><label>${t('email')} *</label><input name="email" type="email" required autocomplete="email"/></div><div><label>${t('phone')} *</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+359 …"/></div></div>
       <div><label>${L('Забележки (по избор)','Notes (optional)')}</label><textarea name="note" rows="2" maxlength="500" placeholder="${L('напр. алергии, специални изисквания, с кого искате да седнете','e.g. allergies, special requests, who you would like to sit with')}"></textarea></div>
       <label class="chk"><input type="checkbox" name="consent"/> <span>${t('consentContact')}</span></label>
+      ${unit>0?`<label class="chk"><input type="checkbox" name="terms"/> <span>${L('Прочетох и приемам <a href="#/legal/terms" target="_blank" rel="noopener">Общите условия</a> и условията за <a href="#/legal/payments" target="_blank" rel="noopener">плащане, доставка и отказ</a>.','I have read and accept the <a href="#/legal/terms" target="_blank" rel="noopener">Terms</a> and the <a href="#/legal/payments" target="_blank" rel="noopener">payment, delivery and cancellation</a> terms.')}</span></label>`:''}
       <div id="bk_captcha" class="cap"></div>
       <div id="bk_pay" style="display:none;margin:6px 0;"></div>
       <div class="msg" id="bk_msg"></div>
@@ -1188,6 +1189,7 @@ async function submitTicket(f,eventId){
   if(!validEmail(email)){setMsg('bk_msg',t('errEmail'));return false;}
   if(!validPhone(phone)){setMsg('bk_msg',t('errPhone'));return false;}
   if(!f.consent.checked){setMsg('bk_msg',t('errConsent'));return false;}
+  if(f.terms&&!f.terms.checked){setMsg('bk_msg',L('Нужно е да приемете Общите условия.','Please accept the Terms.'));return false;}
   const tok=captchaToken('bk_captcha'); if(CFG.TURNSTILE_SITE_KEY&&!tok){setMsg('bk_msg',t('errCaptcha'));return false;}
   const b=document.getElementById('bk_btn'); b.disabled=true; const old=b.textContent; b.textContent=t('sending'); setMsg('bk_msg','');
   const slotEl=document.querySelector('#bk_slots .achip.on'); const slot=slotEl?slotEl.dataset.slot:'';
@@ -1564,8 +1566,15 @@ async function joinPay(){
 }
 
 // ---------- ПРАВНА ИНФОРМАЦИЯ ----------
+// кой продава: клубът (събития, членство) и фирмата на ресторанта (AC² Table) — данните ѝ са в админа: Публичен сайт → Общи
+// фирмата на ресторанта: пълните данни от админа; ако ги няма — поне титулярят на сметката
+function restCompany(){ return String(pT('general.rest_company')||'').trim()||String(pT('general.rest_holder')||'').trim(); }
+function legalCompanies(){
+  const rc=restCompany();
+  return `<div class="hint" style="margin-top:22px;line-height:1.6;"><b>${L('Търговци','Merchants')}</b><br>${L('Събития и членство','Events and membership')}: „Американски колеж Аркус“ АД, ЕИК 104693193, Велико Търново, ул. „Драгоман“ №16${rc?`<br>${L('Ресторант AC² Table','Restaurant AC² Table')}: ${esc(rc)}`:''}</div>`;
+}
 function pageLegal(kind){
-  const map={terms:['legal.terms',t('legal')],privacy:['legal.privacy',t('privacy')],cookies:['legal.cookies',t('cookies')]};
+  const map={terms:['legal.terms',t('legal')],privacy:['legal.privacy',t('privacy')],cookies:['legal.cookies',t('cookies')],payments:['legal.payments',L('Плащане, доставка и отказ','Payment, delivery and cancellation')]};
   const m=map[kind]||map.terms;
   let body=pT(m[0]);
   if(kind==='terms'&&!body&&window.AC2_LEGAL){
@@ -1577,7 +1586,8 @@ function pageLegal(kind){
   if(kind==='privacy'&&!body){ location.replace('privacy.html'+(lang==='en'?'?lang=en':'')); return ''; }   // пълната политика е статична страница (за магазините)
   if(!body&&kind==='privacy')body=L('Политиката за поверителност се публикува тук от админ панела. Дотогава: събираме само данните, които ни изпращате чрез формите (име, имейл, телефон, съобщение), и ги ползваме единствено за отговор и за бюлетина, за който сте се абонирали. Можете да поискате изтриване на welcome@ac2.bg.','The privacy policy is published here from the admin panel. Until then: we only collect the data you send us through the forms (name, email, phone, message) and use it solely to reply and for the newsletter you subscribed to. You may request deletion at welcome@ac2.bg.');
   if(!body)body=L('Текстът се публикува скоро.','The text will be published soon.');
-  return pageHead('',m[1],'')+`<div class="wrap legal" style="padding-bottom:80px;"><div class="body">${esc(body)}</div>
+  const co=kind==='payments'?legalCompanies():'';
+  return pageHead('',m[1],'')+`<div class="wrap legal" style="padding-bottom:80px;"><div class="body">${esc(body)}</div>${co}
     ${kind==='cookies'?`<div style="margin-top:24px;"><button class="btn ghost" onclick="resetConsent()">${L('Промени избора за бисквитки','Change cookie choice')}</button></div>`:''}</div>`;
 }
 </script>

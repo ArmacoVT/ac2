@@ -190,8 +190,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="legal.js"></script>
-<script src="config.js?v=548"></script>
-<script src="db.js?v=548"></script>
+<script src="config.js?v=551"></script>
+<script src="db.js?v=551"></script>
 <script>
 const MEMBERS=[{id:'founder',t:'Founder'},{id:'founding',t:'Founding Member'},{id:'club',t:'Club Member'},{id:'alumni',t:'Alumni Member'},{id:'corporate',t:'Corporate Member'}];
 const FORMATS=['culture','table','conversation','community','online'];
@@ -2584,7 +2584,7 @@ const F=(k,t,label,o)=>Object.assign({k,t,label},o||{});
 const PUB_SCHEMA=[
   {id:'general',title:'Общи: контакти, социални мрежи, магазини, карта',fields:[
     F('general.tagline','bi','Кратко описание на сайта (за търсачки)'),
-    F('general.email','txt','Имейл за контакт (получава формата от сайта)'),F('general.rest_card','bool','РЕСТОРАНТ — плащане с карта (myPOS) за платените събития: показва „Карта“ в сайта и приложението. Включи го чак след като са въведени ключовете на myPOS в Supabase.'),F('general.rest_holder','txt','РЕСТОРАНТ — банков превод: титуляр на сметката (фирмата на ресторанта)'),F('general.rest_iban','txt','РЕСТОРАНТ — банков превод: IBAN (празно = предлага се само „плащане на място“)'),F('general.rest_bank','txt','РЕСТОРАНТ — банков превод: банка / BIC (по избор)'),F('general.phone','txt','Телефон'),F('general.phone_label','bi','Етикет на телефона (по избор, напр. „Клуб“) — показва се пред номера'),F('general.phone2','txt','Втори телефон (по избор)'),F('general.phone2_label','bi','За какво е вторият телефон (напр. „Ресторант — резервации“)'),
+    F('general.email','txt','Имейл за контакт (получава формата от сайта)'),F('general.rest_card','bool','РЕСТОРАНТ — плащане с карта (myPOS) за платените събития: показва „Карта“ в сайта и приложението. Включи го чак след като са въведени ключовете на myPOS в Supabase.'),F('general.rest_company','bi','РЕСТОРАНТ — данни на фирмата (точно име, ЕИК, адрес на регистрация), напр. „ЕМ ДИ КЕЙ КИЧЪН“ ООД, ЕИК …, гр. …, ул. …. Показват се долу на сайта и в страницата „Плащане, доставка и отказ“ — изискване на myPOS.'),F('general.rest_holder','txt','РЕСТОРАНТ — банков превод: титуляр на сметката (фирмата на ресторанта)'),F('general.rest_iban','txt','РЕСТОРАНТ — банков превод: IBAN (празно = предлага се само „плащане на място“)'),F('general.rest_bank','txt','РЕСТОРАНТ — банков превод: банка / BIC (по избор)'),F('general.phone','txt','Телефон'),F('general.phone_label','bi','Етикет на телефона (по избор, напр. „Клуб“) — показва се пред номера'),F('general.phone2','txt','Втори телефон (по избор)'),F('general.phone2_label','bi','За какво е вторият телефон (напр. „Ресторант — резервации“)'),
     F('general.address','bi','Адрес'),F('general.hours','bit','Работно време (един ред = един ред на сайта; показва се и в приложението)',{rows:3}),F('general.table_cutoff','txt','Маса след събитие — предлага се, ако събитието свършва до (ЧЧ:ММ, напр. 22:30)'),F('general.iban','txt','IBAN за плащане на членство по банков път (празно = опцията не се показва)'),F('general.bank','txt','Банка (име, по избор)'),F('general.auto_refund','bool','Автоматично връщане на сумата (Stripe), когато член сам откаже платен билет в срок. Изключено = отива в „За действие“ за решение от екипа.'),
     F('general.parking','bit','Паркиране (по избор)',{rows:2}),F('general.access','bit','Достъп за хора с увреждания (по избор)',{rows:2}),
     F('general.facebook','url','Facebook (пълен адрес)'),F('general.instagram','url','Instagram (пълен адрес)'),
@@ -2659,7 +2659,7 @@ const PUB_SCHEMA=[
     ]})
   ]},
   {id:'legal',title:'Правна информация, поверителност, бисквитки',fields:[
-    F('legal.terms','bit','Правна информация / Общи условия',{rows:10}),F('legal.privacy','bit','Политика за поверителност',{rows:10}),F('legal.cookies','bit','Бисквитки — текст на страницата',{rows:4})
+    F('legal.terms','bit','Правна информация / Общи условия',{rows:10}),F('legal.privacy','bit','Политика за поверителност',{rows:10}),F('legal.payments','bit','Плащане, доставка, отказ и връщане на суми (страница ac2.bg/#/legal/payments; линк долу на сайта и до отметката при плащане)',{rows:14}),F('legal.cookies','bit','Бисквитки — текст на страницата',{rows:4})
   ]}
 ];
 
