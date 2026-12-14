@@ -6,14 +6,14 @@
      изрично изброени; всичко друго е забранено. Ако нещо спре — виж Console за "Refused to". -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self';
-  script-src 'self' 'unsafe-inline' https://js.stripe.com https://js-de.sentry-cdn.com https://challenges.cloudflare.com https://www.googletagmanager.com https://connect.facebook.net;
+  script-src 'self' 'unsafe-inline' https://js.stripe.com https://js-de.sentry-cdn.com https://challenges.cloudflare.com https://www.googletagmanager.com https://connect.facebook.net https://developers.mypos.com https://applepay.cdn-apple.com https://pay.google.com;
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
   font-src 'self' data: https://fonts.gstatic.com;
   img-src 'self' data: blob: https:;
   media-src 'self' blob: https:;
-  connect-src 'self' https://twcxfqgknhqicxqghcrx.supabase.co wss://twcxfqgknhqicxqghcrx.supabase.co https://api.stripe.com https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://challenges.cloudflare.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.facebook.com https://connect.facebook.net;
-  frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com;
-  object-src 'none'; base-uri 'self'; form-action 'self';
+  connect-src 'self' https://twcxfqgknhqicxqghcrx.supabase.co wss://twcxfqgknhqicxqghcrx.supabase.co https://api.stripe.com https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://challenges.cloudflare.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.facebook.com https://connect.facebook.net https://mypos.com https://*.mypos.com https://pay.google.com https://google.com https://www.google.com https://payments.google.com https://applepay.cdn-apple.com;
+  frame-src https: https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com;
+  object-src 'none'; base-uri 'self'; form-action 'self' https://mypos.com https://*.mypos.com;
 " />
 <script src="https://js-de.sentry-cdn.com/e5ac0f5176655a8ad5d8c2cf1447a7c6.min.js" crossorigin="anonymous" async></script>
 <!-- Линкове от Supabase (покана, нова парола) и стари линкове към приложението → /app/ -->
@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=543"></script>
+<script src="config.js?v=546"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=543"></script>
+<script src="db.js?v=546"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1210,6 +1210,7 @@ async function submitTicket(f,eventId){
     setMsg('bk_msg',r.error.captcha?t('errCaptcha'):(r.error.message||t('errGeneric'))); if(full){ const mm=document.getElementById('bk_msg'); if(mm){mm.style.fontSize='16px';mm.style.fontWeight='600';} }
     return false;
   }
+  if(r.data&&r.data.mypos){ track('begin_checkout',{where:'restaurant_card'}); mountMyposSite(f,b,r.data.mypos); return false; }   // карта през myPOS (форма в страницата)
   if(r.data&&r.data.manual){ f.innerHTML=restDoneHtml(r.data); track('reservation_request',{where:'restaurant_'+(r.data.pay_method||'onsite')}); try{f.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){} return false; }
   if(r.data&&r.data.free){ const ev0=(EVENTS||[]).find(x=>x.id===eventId); const rs=ev0&&evEntry(ev0)==='rsvp'; const tc=r.data.ticket_code||''; f.innerHTML=`<div class="msg ok" style="font-size:16px;">${rs?L('Записахме ви. Билетът с QR код е изпратен на имейла ви.','You are registered. Your QR ticket has been e-mailed to you.'):t('bookFree')}</div>${rs&&tc?`<div style="margin-top:12px;"><a class="btn" href="${(CFG.SITE_URL||'https://ac2.bg/')}t.html#${tc}" target="_blank" rel="noopener">${L('Моят билет (QR код)','My ticket (QR code)')}</a></div>`:''}`; track('reservation_request',{event_id:eventId}); return false; }
   try{
@@ -1248,8 +1249,56 @@ async function submitTicket(f,eventId){
 const restManual=e=>!!e&&isDinner(e)&&Number(e.price)>0&&(CFG.RESTAURANT_PAY||'manual')!=='card';
 const restBank=()=>({iban:String(pT('general.rest_iban')||'').trim(),bank:String(pT('general.rest_bank')||'').trim(),holder:String(pT('general.rest_holder')||'').trim()});
 const fmtTicketCode=c=>{c=String(c||'').replace(/[^A-Za-z0-9]/g,'');return c?('AC2-'+c.slice(0,4)+'-'+c.slice(4)):'';};
-function pmPick(b){ b.parentNode.querySelectorAll('.achip').forEach(x=>x.classList.toggle('on',x===b)); const h=document.getElementById('bk_pmhint'); if(h)h.textContent=b.dataset.pm==='bank'?L('След изпращане ще видите сметката и основанието за превода. Билетът идва по имейл, след като преводът постъпи и екипът потвърди.','After sending you will see the bank details and payment reference. The ticket is e-mailed once the transfer arrives and the team confirms.'):L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.'); }
-function restPayBlock(){ const b=restBank(); return `<div><label>${L('Начин на плащане','Payment method')} *</label><div class="selrow" id="bk_pm" style="margin-bottom:6px;"><button type="button" class="achip on" data-pm="onsite" onclick="pmPick(this)">${L('На място в ресторанта','At the restaurant')}</button>${b.iban?`<button type="button" class="achip" data-pm="bank" onclick="pmPick(this)">${L('Банков превод','Bank transfer')}</button>`:''}</div><div class="hint" id="bk_pmhint" style="margin:0 0 8px;">${L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.')}</div></div>`; }
+// SDK-то на myPOS — зарежда се само при плащане с карта в ресторанта (както Stripe.js)
+function loadMyposSdk(){
+  if(window.MyPOSEmbedded)return Promise.resolve();
+  if(window.__myposSdkP)return window.__myposSdkP;
+  window.__myposSdkP=new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://developers.mypos.com/repository/mypos-embedded-sdk.js'; s.onload=()=>ok(); s.onerror=()=>{window.__myposSdkP=null;no(new Error('sdk'));}; document.head.appendChild(s); });
+  return window.__myposSdkP;
+}
+function myposParams(m){ return { sid:m.sid, ipcLanguage:m.lang||'bg', walletNumber:m.walletNumber, amount:m.amount, currency:m.currency||'EUR', orderID:m.orderID, urlNotify:m.urlNotify, urlOk:location.href, urlCancel:location.href, keyIndex:m.keyIndex,
+  cartItems:[{article:m.article||'AC2 Table', quantity:1, price:m.amount, currency:m.currency||'EUR'}] }; }
+function myposAbandon(m){ try{ if(m&&m.urlCancel)fetch(m.urlCancel,{method:'GET',keepalive:true}).catch(()=>{}); }catch(e){} }
+// Бутон Apple Pay / Google Pay над формата за карта (ако сървърът е издал платежна сесия и устройството го поддържа)
+function myposWallet(boxId,m,onPaid,onFail){
+  try{
+    if(!m.sessionToken||!window.MyPOSEmbedded)return;
+    const o={isSandbox:!!m.sandbox,merchantName:'AC2',onSuccess:function(){onPaid();},onDecline:function(){onFail();}};
+    const hide=()=>{ const el=document.getElementById(boxId); if(el)el.style.display='none'; };
+    const p=MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE?MyPOSEmbedded.createApplePayButton(boxId,m.sessionToken,o):(MyPOSEmbedded.createGooglePayButton?MyPOSEmbedded.createGooglePayButton(boxId,m.sessionToken,o):null);
+    if(p&&p.catch)p.catch(hide); else if(!p)hide();
+  }catch(e){}
+}
+// „платено ли е?“ — сървърът пита myPOS и потвърждава резервацията (нужно след Apple Pay / Google Pay)
+async function myposCheckPaid(m){ try{ const r=await fetch(m.urlCheck,{method:'GET'}); const j=await r.json(); return !!(j&&j.paid); }catch(e){ return false; } }
+// (15.12.2026) формата на myPOS в страницата на събитието; потвърждението идва от сървъра (билетът — по имейл)
+let _myposSite=null;
+async function mountMyposSite(f,b,m){
+  const box=document.getElementById('bk_pay'); if(!box)return;
+  try{ await loadMyposSdk(); }catch(e){ myposAbandon(m); setMsg('bk_msg',L('Платежната форма не се зареди — проверете връзката и опитайте пак.','The payment form failed to load — check your connection and try again.')); b.disabled=false; return; }
+  _myposSite={m,paid:false};
+  [...f.querySelectorAll('input,select,textarea')].forEach(i=>{ if(i.name!=='consent'){i.readOnly=true; if(i.tagName==='SELECT')i.disabled=true;} });
+  f.querySelectorAll('#bk_pm button,#bk_halls button').forEach(x=>x.disabled=true);
+  const cap=document.getElementById('bk_captcha'); if(cap)cap.style.display='none';
+  b.style.display='none'; setMsg('bk_msg','');
+  box.style.display='block'; box.innerHTML='<div id="embeddedButtons" style="margin:0 0 12px;"></div><div id="myPOSEmbeddedCheckout" style="min-height:620px;"></div>';
+  const paidOk=function(how){ if(_myposSite)_myposSite.paid=true; track('purchase',{where:'restaurant_'+how,value:m.amount,currency:'EUR'});
+    f.innerHTML=`<div class="msg ok" style="font-size:16px;">${L('Плащането е прието. Мястото ви е запазено — билетът идва по имейл до няколко минути.','Payment received. Your seat is booked — the ticket will arrive by e-mail within a few minutes.')}</div>`; try{f.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
+    (async()=>{ for(let i=0;i<8;i++){ if(await myposCheckPaid(m))break; await new Promise(r=>setTimeout(r,2000)); } })(); };   // сървърът пита myPOS и издава билета
+  myposWallet('embeddedButtons',m,function(){paidOk('wallet');},function(){ setMsg('bk_msg',L('Плащането не мина. Опитайте пак или въведете картата по-долу.','The payment did not go through. Try again or enter the card below.')); });
+  try{
+    MyPOSEmbedded.createPayment('myPOSEmbeddedCheckout', myposParams(m), { isSandbox:!!m.sandbox,
+      onSuccess:function(){ paidOk('card'); },
+      onError:function(){ setMsg('bk_msg',L('Плащането не мина. Проверете данните на картата или опитайте с друга.','The payment did not go through. Check the card details or try another card.')); } });
+    setTimeout(()=>{ try{ box.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} },500);
+  }catch(e){ myposAbandon(m); _myposSite=null; setMsg('bk_msg',L('Платежната форма не се отвори.','The payment form could not open.')); b.style.display=''; b.disabled=false; }
+}
+window.addEventListener('pagehide',()=>{ if(_myposSite&&!_myposSite.paid)myposAbandon(_myposSite.m); });
+window.addEventListener('hashchange',()=>{ if(_myposSite&&!_myposSite.paid){ myposAbandon(_myposSite.m); } _myposSite=null; });
+const restCardOn=()=>{ const v=pV('general.rest_card'); return v===true||v==='true'||v===1; };   // (15.12.2026) карта през myPOS — включва се от админа
+const pmCardHint=()=>L('Плащате сега с карта (защитена форма на myPOS). Мястото се потвърждава веднага и билетът идва по имейл.','You pay now by card (secure myPOS form). Your seat is confirmed immediately and the ticket is e-mailed.');
+function pmPick(b){ b.parentNode.querySelectorAll('.achip').forEach(x=>x.classList.toggle('on',x===b)); const h=document.getElementById('bk_pmhint'); if(h)h.textContent=b.dataset.pm==='card'?pmCardHint():b.dataset.pm==='bank'?L('След изпращане ще видите сметката и основанието за превода. Билетът идва по имейл, след като преводът постъпи и екипът потвърди.','After sending you will see the bank details and payment reference. The ticket is e-mailed once the transfer arrives and the team confirms.'):L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.'); }
+function restPayBlock(){ const b=restBank(), card=restCardOn(); return `<div><label>${L('Начин на плащане','Payment method')} *</label><div class="selrow" id="bk_pm" style="margin-bottom:6px;">${card?`<button type="button" class="achip on" data-pm="card" onclick="pmPick(this)">${L('Карта','Card')}</button>`:''}<button type="button" class="achip${card?'':' on'}" data-pm="onsite" onclick="pmPick(this)">${L('На място в ресторанта','At the restaurant')}</button>${b.iban?`<button type="button" class="achip" data-pm="bank" onclick="pmPick(this)">${L('Банков превод','Bank transfer')}</button>`:''}</div><div class="hint" id="bk_pmhint" style="margin:0 0 8px;">${card?pmCardHint():L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.')}</div></div>`; }
 function restDoneHtml(d){
   const amt=(d.amount/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB',{minimumFractionDigits:2})+' '+t('lv'), code=fmtTicketCode(d.ticket_code), b=restBank();
   const row=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);"><span style="opacity:.7;">${k}</span><b style="text-align:right;word-break:break-all;">${esc(v)}</b></div>`:'';
