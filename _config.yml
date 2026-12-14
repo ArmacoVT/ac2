@@ -1,0 +1,3 @@
+# GitHub Pages (Jekyll): публикувай и папката .well-known (файлът за Apple Pay). Без този ред папките с точка се пропускат.
+include:
+  - ".well-known"
