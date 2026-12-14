@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=553"></script>
+<script src="../config.js?v=554"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=553"></script>
+<script src="../db.js?v=554"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -3347,39 +3347,80 @@ const canOcc=()=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user.
 // (15.12.2026) РЕЗЕРВАЦИИТЕ за персонала — само преглед, без телефон и имейл (право „res_view“, „reservations“ или админ)
 const _permOk=p=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user.perms.includes(p)&&(!user.perms_until||user.perms_until>=todayISO())));
 const canResView=()=>_permOk('res_view')||_permOk('reservations');
-let SRES=undefined, sresF='all', sresAt=0;   // undefined = зарежда се; false = няма функцията/правото
+let SRES=undefined, sresAt=0, sresTab='ev', sresOpen=null, sresDay='';   // undefined = зарежда се; false = няма функцията/правото
 async function sresLoad(force){
   if(!force&&SRES&&Date.now()-sresAt<60000)return;
   const d=await DB.staffReservations(todayISO(),60); SRES=(d===null)?false:d; sresAt=Date.now();
   if(location.hash.replace('#','')==='staffres')route();
 }
-function sresSet(f){ sresF=f; route(); }
+function sresGo(tab){ sresTab=tab; route(); }
+function sresToggle(id){ sresOpen=sresOpen===id?null:id; route(); }
+function sresPick(d){ sresDay=d; route(); }
+// един ред „човек“: час (по избор) · име · души · статус, под него бележката (без сумите и без етикета на залата)
+function sresRow(r,showTime,sub){
+  const bg=lang==='bg';
+  const st=r.checked_in?[bg?'влязъл':'checked in','#507044']:(r.status==='confirmed'?[r.paid?(bg?'платена':'paid'):(bg?'потвърдена':'confirmed'),'#507044']:[bg?'чака':'pending','#b5531e']);
+  const note=String(r.note||'').replace(/\[ПЛАЩАНЕ:[^\]]*\]\s*/g,'').replace(/\[ЗАЛА:[^\]]*\]\s*/g,'').replace(/^[\s·]+|[\s·]+$/g,'').trim();
+  return `<div style="padding:9px 0;border-bottom:1px solid var(--line);">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><div style="font-weight:600;font-size:14px;min-width:0;">${showTime&&r.time?`<span style="color:var(--gold);">${esc(String(r.time).slice(0,5))}</span> · `:''}${esc(r.res_name||'—')}</div>
+      <div style="white-space:nowrap;font-size:12.5px;"><b>${r.party}</b> ${bg?(r.party===1?'човек':'души'):(r.party===1?'guest':'guests')} · <span style="color:${st[1]};">${st[0]}</span></div></div>
+    ${sub?`<div style="color:var(--mid);font-size:12px;margin-top:2px;">${esc(sub)}</div>`:''}
+    ${note?`<div style="font-size:12.5px;margin-top:3px;line-height:1.4;">${esc(note)}</div>`:''}</div>`;
+}
+const sresSum=l=>l.reduce((a,r)=>a+(r.party||1),0);
+const sresHall=r=>{ const m=/\[ЗАЛА:\s*([^\]]+)\]/.exec(String(r.note||'')); return m?m[1].trim():''; };
 function sresView(){
   const bg=lang==='bg', title=bg?'Резервации':'Reservations';
   if(!canResView())return topbar(title)+`<div class="page"><div class="ev">${bg?'Нямате право за този екран.':'No permission.'}</div></div>`;
   if(SRES===undefined||Date.now()-sresAt>60000)setTimeout(()=>sresLoad(SRES===undefined),0);
-  const chips=[['all',bg?'Всички':'All'],['rest',bg?'Ресторант':'Restaurant'],['ev',bg?'Събития':'Events']].map(c=>`<button type="button" class="chip ${sresF===c[0]?'on':''}" onclick="sresSet('${c[0]}')">${c[1]}</button>`).join('');
-  const head=`<div class="selrow" style="margin:0 0 10px;">${chips}<button type="button" class="chip" onclick="SRES=undefined;route()" style="margin-left:auto;">↻</button></div>`;
-  if(SRES===undefined)return topbar(title)+`<div class="page">${head}<div class="ev" style="color:var(--mid);">${bg?'Зареждане…':'Loading…'}</div></div>`;
-  if(SRES===false)return topbar(title)+`<div class="page">${head}<div class="ev" style="color:var(--mid);">${bg?'Списъкът още не е включен (нужен е SQL файлът 2026-12-15-staff-reservations.sql) или нямате право.':'The list is not enabled yet, or you have no permission.'}</div></div>`;
-  const isRest=r=>!r.event_id||(()=>{const e=EVENTS.find(x=>x.id===r.event_id);return !!e&&e.format==='table';})()||!!r.table_event_id;
-  const list=SRES.filter(r=>sresF==='all'||(sresF==='rest'?isRest(r):(!!r.event_id&&!isRest(r))));
-  if(!list.length)return topbar(title)+`<div class="page">${head}<div class="ev">${bg?'Няма предстоящи резервации.':'No upcoming reservations.'}</div></div>`;
-  const today=todayISO(), byDay={}; list.forEach(r=>{(byDay[r.date]=byDay[r.date]||[]).push(r);});
-  const WD=bg?['неделя','понеделник','вторник','сряда','четвъртък','петък','събота']:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  const row=r=>{ const ev=r.event_id?EVENTS.find(x=>x.id===r.event_id):null, tev=r.table_event_id?EVENTS.find(x=>x.id===r.table_event_id):null;
-    const what=ev?evT(ev):(tev?(bg?'Маса след „':'Table after “')+evT(tev)+(bg?'“':'”'):(placeT(r.place)||(bg?'Маса':'Table')));
-    const st=r.checked_in?[bg?'влязъл':'checked in','#507044']:(r.status==='confirmed'?[r.paid?(bg?'платена':'paid'):(bg?'потвърдена':'confirmed'),'#507044']:[bg?'чака':'pending','#b5531e']);
-    const note=String(r.note||'').replace(/\[ПЛАЩАНЕ:[^\]]*\]\s*/g,'').trim();   // сумите не се показват тук
-    return `<div style="padding:10px 0;border-bottom:1px solid var(--line);">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><div style="font-weight:600;font-size:14px;min-width:0;">${r.time?esc(String(r.time).slice(0,5))+' · ':''}${esc(r.res_name||'—')}</div>
-        <div style="white-space:nowrap;font-size:12.5px;"><b>${r.party}</b> ${bg?(r.party===1?'човек':'души'):(r.party===1?'guest':'guests')} · <span style="color:${st[1]};">${st[0]}</span></div></div>
-      <div style="color:var(--mid);font-size:12px;margin-top:2px;">${esc(what)}${r.kind&&r.kind!=='physical'?' · '+(r.kind==='online'?(bg?'онлайн':'online'):(bg?'запис':'recording')):''}</div>
-      ${note?`<div style="color:var(--text);font-size:12.5px;margin-top:4px;line-height:1.4;">${esc(note)}</div>`:''}</div>`; };
-  const days=Object.keys(byDay).sort().map(d=>{ const dt=new Date(d+'T12:00:00'), tot=byDay[d].reduce((a,r)=>a+(r.party||1),0);
-    return `<div style="margin:14px 0 4px;display:flex;justify-content:space-between;align-items:baseline;"><div style="font-family:var(--serif);font-style:italic;font-size:17px;color:var(--cream);">${d===today?(bg?'Днес':'Today')+' · ':''}${WD[dt.getDay()]}, ${isoToEu(d)}</div><div style="color:var(--mid);font-size:12px;">${byDay[d].length} ${bg?'рез.':'res.'} · ${tot} ${bg?'души':'guests'}</div></div>
-      <div class="ev" style="padding:2px 16px;margin-bottom:6px;">${byDay[d].map(row).join('')}</div>`; }).join('');
-  return topbar(title)+`<div class="page">${head}<p style="color:var(--mid);font-size:12px;margin:0 0 2px;line-height:1.4;">${bg?'Предстоящите 60 дни — потвърдени и чакащи. Само преглед; за промяна — админ панелът.':'Next 60 days — confirmed and pending. View only; use the admin panel to change.'}</p>${days}</div>`;
+  const evOf=id=>id?EVENTS.find(x=>x.id===id):null;
+  const isRest=r=>!r.event_id||!!r.table_event_id||(()=>{const e=evOf(r.event_id);return !!e&&e.format==='table';})();
+  const all=SRES||[], nEv=all.filter(r=>!isRest(r)).length, nRest=all.filter(isRest).length;
+  const tabs=`<div class="selrow" style="margin:0 0 12px;"><button type="button" class="chip ${sresTab==='ev'?'on':''}" onclick="sresGo('ev')">${bg?'Събития':'Events'}${SRES?` · ${nEv}`:''}</button><button type="button" class="chip ${sresTab==='rest'?'on':''}" onclick="sresGo('rest')">${bg?'Ресторант':'Restaurant'}${SRES?` · ${nRest}`:''}</button><button type="button" class="chip" onclick="SRES=undefined;route()" style="margin-left:auto;" aria-label="${bg?'Обнови':'Refresh'}">↻</button></div>`;
+  const wrap=h=>topbar(title)+`<div class="page">${tabs}${h}</div>`;
+  if(SRES===undefined)return wrap(`<div class="ev" style="color:var(--mid);">${bg?'Зареждане…':'Loading…'}</div>`);
+  if(SRES===false)return wrap(`<div class="ev" style="color:var(--mid);">${bg?'Списъкът още не е включен (нужен е SQL файлът 2026-12-15-staff-reservations.sql) или нямате право.':'The list is not enabled yet, or you have no permission.'}</div>`);
+  const today=todayISO(), WD=bg?['нд','пн','вт','ср','чт','пт','сб']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const cnt=l=>{ const c=l.filter(r=>r.status==='confirmed'), w=l.filter(r=>r.status!=='confirmed'); return `<b>${sresSum(c)}</b> ${bg?'души':'guests'}${w.length?` <span style="color:#b5531e;">+ ${sresSum(w)} ${bg?'чакат':'pending'}</span>`:''}`; };
+
+  // ---------- СЪБИТИЯ: по едно каре на събитие, докосване разгъва списъка ----------
+  if(sresTab==='ev'){
+    const by={}; all.filter(r=>!isRest(r)).forEach(r=>{(by[r.event_id]=by[r.event_id]||[]).push(r);});
+    const ids=Object.keys(by).sort((a,b)=>{ const x=by[a][0], y=by[b][0]; return (x.date+(x.time||''))<(y.date+(y.time||''))?-1:1; });
+    if(!ids.length)return wrap(`<div class="ev">${bg?'Няма записани за предстоящи събития.':'No bookings for upcoming events.'}</div>`);
+    const cards=ids.map(id=>{ const l=by[id], e=evOf(id), op=sresOpen===id, d=l[0].date, cap=e?Number(e.capacity)||0:0, tot=sresSum(l);
+      const rows=op?l.slice().sort((a,b)=>String(a.res_name).localeCompare(String(b.res_name),'bg')).map(r=>sresRow(r,evSlots(e||{}).length>0,r.kind&&r.kind!=='physical'?(r.kind==='online'?(bg?'онлайн':'online'):(bg?'запис':'recording')):'')).join(''):'';
+      return `<div class="ev" style="padding:12px 16px;margin-bottom:10px;">
+        <div onclick="sresToggle('${id}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:center;">
+          <div style="min-width:0;"><div style="font-weight:600;font-size:14.5px;line-height:1.3;">${esc(e?evT(e):(placeT(l[0].place)||'—'))}</div>
+            <div style="color:var(--mid);font-size:12px;margin-top:2px;">${d===today?`<b style="color:var(--gold);">${bg?'Днес':'Today'}</b>`:WD[new Date(d+'T12:00:00').getDay()]+', '+isoToEu(d)}${e&&e.time?' · '+esc(e.time):''}${e&&e.place?' · '+esc(placeT(e.place)):''} <span style="color:var(--gold);">${op?'▴':'▾'}</span></div></div>
+          <div style="text-align:right;white-space:nowrap;font-size:12.5px;">${cnt(l)}<div style="color:var(--mid);font-size:11.5px;">${l.length} ${bg?'рез.':'res.'}${cap?` · ${bg?'от':'of'} ${cap}`:''}</div>
+            ${cap?`<div style="height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden;width:84px;margin-left:auto;"><div style="height:100%;width:${Math.min(100,Math.round(tot/cap*100))}%;background:${tot/cap>=.9?'#82303d':'#507044'};"></div></div>`:''}</div></div>
+        ${op?`<div style="margin-top:8px;border-top:1px solid var(--line);">${rows}</div>`:''}</div>`; }).join('');
+    return wrap(`<p style="color:var(--mid);font-size:12px;margin:0 0 8px;">${bg?'Докосни събитие, за да видиш кой е записан.':'Tap an event to see who is booked.'}</p>${cards}`);
+  }
+
+  // ---------- РЕСТОРАНТ: лента с дни → за избрания ден: събитията в ресторанта (по зали) и масите по час ----------
+  const rest=all.filter(isRest), byDay={}; rest.forEach(r=>{(byDay[r.date]=byDay[r.date]||[]).push(r);});
+  const days=Object.keys(byDay).sort();
+  if(!days.length)return wrap(`<div class="ev">${bg?'Няма предстоящи резервации в ресторанта.':'No upcoming restaurant reservations.'}</div>`);
+  const day=days.includes(sresDay)?sresDay:days[0], L=byDay[day];
+  const strip=`<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;-webkit-overflow-scrolling:touch;">${days.map(d=>{ const dt=new Date(d+'T12:00:00'), on=d===day;
+    return `<button type="button" onclick="sresPick('${d}')" style="flex:none;min-width:62px;padding:8px 10px;border-radius:14px;border:1px solid ${on?'var(--gold)':'var(--line)'};background:${on?'var(--gold)':'var(--surface)'};color:${on?'#f4f4e8':'var(--text)'};font-family:inherit;cursor:pointer;text-align:center;">
+      <div style="font-size:11px;opacity:.85;">${d===today?(bg?'днес':'today'):WD[dt.getDay()]}</div><div style="font-family:var(--serif);font-style:italic;font-size:17px;line-height:1.15;">${dt.getDate()}.${String(dt.getMonth()+1).padStart(2,'0')}</div><div style="font-size:11px;opacity:.85;">${sresSum(byDay[d])} ${bg?'д.':'g.'}</div></button>`; }).join('')}</div>`;
+  const dt=new Date(day+'T12:00:00'), WDL=bg?['неделя','понеделник','вторник','сряда','четвъртък','петък','събота']:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const byTime=(a,b)=>String(a.time||'99')<String(b.time||'99')?-1:1;
+  // събития в ресторанта за деня — по зали, ако има
+  const evIds=[...new Set(L.filter(r=>r.event_id).map(r=>r.event_id))];
+  const evBlocks=evIds.map(id=>{ const l=L.filter(r=>r.event_id===id), e=evOf(id), halls=[...new Set(l.map(sresHall))];
+    const body=(halls.length>1||halls[0])?halls.sort().map(h=>{ const hl=l.filter(r=>sresHall(r)===h); return `<div style="margin-top:8px;font-size:12px;color:var(--gold);font-weight:600;letter-spacing:.3px;">${esc(h||(bg?'Без зала':'No room'))} · ${sresSum(hl)} ${bg?'души':'guests'}</div>${hl.sort(byTime).map(r=>sresRow(r,evSlots(e||{}).length>0,'')).join('')}`; }).join('')
+      :l.sort(byTime).map(r=>sresRow(r,evSlots(e||{}).length>0,'')).join('');
+    return `<div class="ev" style="padding:12px 16px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><div style="font-weight:600;font-size:14.5px;line-height:1.3;min-width:0;">${esc(e?evT(e):(bg?'Събитие':'Event'))}${e&&e.time?` <span style="color:var(--mid);font-weight:400;font-size:12px;">· ${esc(e.time)}</span>`:''}</div><div style="white-space:nowrap;font-size:12.5px;">${cnt(l)}</div></div>${body}</div>`; }).join('');
+  // маси (обикновени и „след събитие“) — по час
+  const tables=L.filter(r=>!r.event_id).sort(byTime);
+  const tblBlock=tables.length?`<div class="ev" style="padding:12px 16px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><div style="font-weight:600;font-size:14.5px;">${bg?'Маси':'Tables'}</div><div style="white-space:nowrap;font-size:12.5px;">${cnt(tables)}</div></div>
+    ${tables.map(r=>{ const te=evOf(r.table_event_id); return sresRow(r,true,te?(bg?'след „':'after “')+evT(te)+(bg?'“':'”'):''); }).join('')}</div>`:'';
+  return wrap(`${strip}<div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px;"><div style="font-family:var(--serif);font-style:italic;font-size:18px;color:var(--cream);">${day===today?(bg?'Днес · ':'Today · '):''}${WDL[dt.getDay()]}, ${isoToEu(day)}</div><div style="color:var(--mid);font-size:12px;">${L.length} ${bg?'рез.':'res.'} · ${sresSum(L)} ${bg?'души':'guests'}</div></div>${evBlocks}${tblBlock}`);
 }
 let OCCG={}, occOpen=null;   // имена по събитие (зареждат се при отваряне на реда) + кой ред е разгънат
 async function occToggle(id){
