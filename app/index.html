@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=542"></script>
+<script src="../config.js?v=543"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=542"></script>
+<script src="../db.js?v=543"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -3277,19 +3277,36 @@ const canDoor=()=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user
 let _doorStream=null,_doorRaf=0,_doorLast='',_doorBusy=false;
 // (13.12.2026) ЗАЕТОСТ НА СЪБИТИЯТА — за хора с право „occupancy“ (или админ). Само бройки (заявени + потвърдени места), без имена.
 const canOcc=()=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user.perms.includes('occupancy')&&(!user.perms_until||user.perms_until>=todayISO())));
+let OCCG={}, occOpen=null;   // имена по събитие (зареждат се при отваряне на реда) + кой ред е разгънат
+async function occToggle(id){
+  if(occOpen===id){occOpen=null;route();return;}
+  occOpen=id; route();
+  OCCG[id]=await DB.eventGuests(id);   // винаги прясно; null = няма SQL функцията / няма право
+  if(OCCG[id]===null)OCCG[id]=false;
+  if(occOpen===id&&location.hash.replace('#','')==='occupancy')route();
+}
+function occGuests(e){
+  const bg=lang==='bg', g=OCCG[e.id], box=h=>`<div style="padding:2px 0 12px;border-bottom:1px solid var(--line);">${h}</div>`, mut=t=>`<div style="color:var(--mid);font-size:12.5px;">${t}</div>`;
+  if(g===undefined)return box(mut(bg?'Зареждане…':'Loading…'));
+  if(g===false)return box(mut(bg?'Списъкът с имена още не е включен (нужен е SQL файлът 2026-12-14-event-guests.sql).':'The guest list is not enabled yet.'));
+  if(!g.length)return box(mut(bg?'Още няма записани.':'No bookings yet.'));
+  const row=x=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13.5px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(x.res_name||'—')}${x.kind&&x.kind!=='physical'?` <span style="color:var(--mid);font-size:11.5px;">· ${x.kind==='online'?(bg?'онлайн':'online'):(bg?'запис':'recording')}</span>`:''}</span>
+    <span style="white-space:nowrap;color:var(--mid);font-size:12.5px;">${x.party} ${bg?(x.party===1?'място':'места'):(x.party===1?'seat':'seats')} · <span style="color:${x.checked_in?'#507044':(x.status==='confirmed'?'var(--text)':'#b5531e')};">${x.checked_in?(bg?'влязъл':'checked in'):(x.status==='confirmed'?(bg?'потвърдена':'confirmed'):(bg?'чака':'pending'))}</span></span></div>`;
+  return box(g.map(row).join('')+`<div style="margin-top:8px;"><a href="#event/${e.id}" style="color:var(--gold);font-size:12.5px;font-weight:600;text-decoration:none;">${bg?'Към събитието ›':'Open event ›'}</a></div>`);
+}
 function occView(){
   const bg=lang==='bg', title=bg?'Заетост на събитията':'Event occupancy';
   if(!canOcc())return topbar(title)+`<div class="page"><div class="ev">${bg?'Нямате право за този екран.':'No permission.'}</div></div>`;
   const today=todayISO();
   const list=EVENTS.filter(e=>e.date&&!e.archive_only&&!isPast(e)).sort((a,b)=>(evKey(a)<evKey(b)?-1:1));
-  const rows=list.map(e=>{ const n=TAKEN[e.id]||0, cap=Number(e.capacity)||0, pct=cap?Math.min(100,Math.round(n/cap*100)):0;
-    return `<div onclick="go('event/${e.id}')" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;">
+  const rows=list.map(e=>{ const n=TAKEN[e.id]||0, cap=Number(e.capacity)||0, pct=cap?Math.min(100,Math.round(n/cap*100)):0, op=occOpen===e.id;
+    return `<div onclick="occToggle('${e.id}')" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;${op?'':'border-bottom:1px solid var(--line);'}cursor:pointer;">
       <div style="min-width:0;"><div style="font-weight:600;font-size:14px;line-height:1.3;">${esc(evT(e))}</div>
-        <div style="color:var(--mid);font-size:12px;margin-top:2px;">${e.date===today?`<b style="color:var(--gold);">${bg?'Днес':'Today'}</b>`:isoToEu(e.date)}${e.time?' · '+esc(e.time):''}${e.place?' · '+esc(e.place):''}</div></div>
+        <div style="color:var(--mid);font-size:12px;margin-top:2px;">${e.date===today?`<b style="color:var(--gold);">${bg?'Днес':'Today'}</b>`:isoToEu(e.date)}${e.time?' · '+esc(e.time):''}${e.place?' · '+esc(e.place):''} <span style="color:var(--gold);">${op?'▴':'▾'}</span></div></div>
       <div style="text-align:right;white-space:nowrap;min-width:84px;"><b style="font-size:15px;">${n}${cap?' / '+cap:''}</b>
-        ${cap?`<div style="height:5px;border-radius:3px;background:var(--line);margin-top:5px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${pct>=90?'#82303d':'#507044'};"></div></div>`:`<div style="color:var(--mid);font-size:11px;">${bg?'места':'seats'}</div>`}</div></div>`; }).join('');
+        ${cap?`<div style="height:5px;border-radius:3px;background:var(--line);margin-top:5px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${pct>=90?'#82303d':'#507044'};"></div></div>`:`<div style="color:var(--mid);font-size:11px;">${bg?'места':'seats'}</div>`}</div></div>${op?occGuests(e):''}`; }).join('');
   return topbar(title)+`<div class="page">
-    <p style="color:var(--mid);font-size:12px;margin:0 0 6px;line-height:1.4;">${bg?'Заети места (заявени + потвърдени) / капацитет. Дръпни надолу за обновяване.':'Seats taken (requested + confirmed) / capacity. Pull down to refresh.'}</p>
+    <p style="color:var(--mid);font-size:12px;margin:0 0 6px;line-height:1.4;">${bg?'Заети места (заявени + потвърдени) / капацитет. Докосни събитие, за да видиш кой е запазил.':'Seats taken (requested + confirmed) / capacity. Tap an event to see who has booked.'}</p>
     ${rows?`<div class="ev" style="padding:2px 16px;">${rows}</div>`:`<div class="ev">${bg?'Няма предстоящи събития.':'No upcoming events.'}</div>`}</div>`;
 }
 function doorView(){

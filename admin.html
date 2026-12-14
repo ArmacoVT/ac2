@@ -190,8 +190,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="legal.js"></script>
-<script src="config.js?v=542"></script>
-<script src="db.js?v=542"></script>
+<script src="config.js?v=543"></script>
+<script src="db.js?v=543"></script>
 <script>
 const MEMBERS=[{id:'founder',t:'Founder'},{id:'founding',t:'Founding Member'},{id:'club',t:'Club Member'},{id:'alumni',t:'Alumni Member'},{id:'corporate',t:'Corporate Member'}];
 const FORMATS=['culture','table','conversation','community','online'];
@@ -231,7 +231,7 @@ const PERM_DEFS=[
   {id:'messages',t:'Съобщения',d:'контактна форма и нюзлетър'},
   {id:'stats',t:'Статистика',d:'справки и графики'},
   {id:'audit',t:'Журнал',d:'кой какво е променил'},
-  {id:'occupancy',t:'Заетост на събитията (в приложението)',d:'вижда в приложението (Профил → Заетост) колко места са заети за всяко предстоящо събитие — само бройки, без имена'},
+  {id:'occupancy',t:'Заетост на събитията (в приложението)',d:'вижда в приложението (Профил → Заетост) колко места са заети за всяко предстоящо събитие и кой е запазил (име и брой места; без имейл и телефон)'},
   {id:'featured',t:'Акцент на събития',d:'отметката „Акцент“ — събитието излиза най-горе в приложението и на сайта'},
   // „опасни“ права — отделни отметки (важат и в базата)
   {id:'res_delete',t:'⚠ Изтриване на резервации',d:'необратимо изтриване (не само отказ)',danger:true},
@@ -597,7 +597,7 @@ function homeView(){
   const capOf=e=>{ const sl=(e.pub&&Array.isArray(e.pub.slots))?e.pub.slots.filter(x=>x&&x.time):[]; return sl.length?sl.reduce((a,x)=>a+(Number(x.cap)||0),0):(Number(e.capacity)||0); };
   const evs=(EVENTS||[]).filter(e=>e.date).sort((a,b)=>(a.date+(a.time||''))<(b.date+(b.time||''))?-1:1);
   const todays=evs.filter(e=>e.date===today||(e.end_date&&e.date<=today&&e.end_date>=today));
-  const up=evs.filter(e=>e.date>today).slice(0,6);
+  const upAll=evs.filter(e=>e.date>today), up=window._homeUpAll?upAll:upAll.slice(0,6);   // (14.12.2026) „Покажи всички“
   const upList=todays.concat(up);   // списъкът „Предстоящи“ започва с днешните (остават до края на деня), после следващите
   const evCard=e=>{ const C=conf(e.id), seats=sum(C,P), inn=sum(C.filter(r=>r.checked_in_at),P), cap=capOf(e), pct=cap?Math.min(100,Math.round(seats/cap*100)):0;
     return `<button class="hstat" onclick="${can('reservations')?`setResFilter('${e.id}');setTab('res')`:`setTab('events')`}"><div class="k">Днес${e.time?' · '+esc(e.time):''}</div><div style="font-weight:600;margin-top:3px;line-height:1.3;">${esc(e.title)}</div>
@@ -624,7 +624,7 @@ function homeView(){
   return `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px;"><div><h2 style="margin:0;">Днес</h2><div class="muted">${dayN}, ${isoToBg(today)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${quick}</div></div>
     <div class="hgrid">${todays.map(evCard).join('')||`<div class="hstat" style="cursor:default;"><div class="k">Днес</div><div style="font-weight:600;margin-top:6px;">Няма събития днес</div><div class="s">${up[0]?'Следващо: '+esc(up[0].title)+' · '+isoToBg(up[0].date):'Няма предстоящи събития'}</div></div>`}${waitCard}${memCard}</div>
     <div id="homeInbox">${inbox||'<div class="card" style="text-align:center;color:var(--ok);">✓ Няма нищо за действие.</div>'}</div>
-    ${upList.length?`<h3 style="margin:18px 0 8px;">Предстоящи събития</h3><div class="card" style="padding:4px 16px;">${upRows}</div>`:''}`;
+    ${upList.length?`<h3 style="margin:18px 0 8px;">Предстоящи събития</h3><div class="card" style="padding:4px 16px;">${upRows}</div>${upAll.length>6?`<div style="text-align:center;margin-top:10px;"><button class="btn ghost sm" onclick="window._homeUpAll=!window._homeUpAll;render()">${window._homeUpAll?'Покажи по-малко':'Покажи всички ('+(todays.length+upAll.length)+')'}</button></div>`:''}`:''}`;
 }
 
 // ================= ОБЩО ТЪРСЕНЕ (член · резервация · кандидатура · събитие) =================

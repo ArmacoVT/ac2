@@ -575,6 +575,13 @@ const mapResRow = r => ({ id: r.id, user_id: r.user_id || null, event_id: r.even
     },
     // (25.11.2026) Заети места ПО ЗАЛА (само бройки) — за „остават N места“ при залите на платено събитие в ресторанта.
     // Ако SQL функцията още я няма (2026-11-25-hall-seats.sql) → празно: залите работят, само не се показва колко места остават.
+    // (14.12.2026) Кой е запазил за събитие — само име, места, статус (2026-12-14-event-guests.sql; право „occupancy“/„reservations“/админ).
+    // null = функцията липсва или грешка → екранът показва само бройките.
+    async eventGuests(eventId) {
+      if (!LIVE) return null;
+      try { const { data, error } = await sb.rpc('event_guests', { p_event: eventId }); if (error || !Array.isArray(data)) return null; return data; }
+      catch (e) { return null; }
+    },
     async hallSeats() {
       if (!LIVE) return null;
       try {
