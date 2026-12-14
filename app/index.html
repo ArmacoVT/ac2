@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=541"></script>
+<script src="../config.js?v=542"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=541"></script>
+<script src="../db.js?v=542"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1527,8 +1527,55 @@ async function finishBooking(id,bname,pending){
   closeBook();
   try{RES=await DB.listReservations();}catch(err){}
   justBooked=id;setTimeout(()=>{justBooked=null;},800);
+  // (14.12.2026) има билет веднага (свободен вход с регистрация / платено с карта) → билетът се „отпечатва“ и се прибира в Профил.
+  // Чакаща заявка (одобрение, превод, на място) → както досега: печат + съобщение, без билет.
+  if(!pending&&ticketFly(id)){ hap('success'); return; }
   hap('success');showStamp();
   toast(pending?(lang==='bg'?'Заявката е изпратена — чака одобрение':'Request sent — awaiting approval'):(lang==='bg'?'Записахме ви — билетът е в приложението':'You are registered — your ticket is in the app'));setTimeout(()=>route(),900);
+}
+// Анимация при издаден билет: излиза от процеп на тласъци → проблясва → отлита в „Профил“. Докосване я прескача.
+// Показва ИСТИНСКАТА карта на билета (resCard). Връща false, ако няма какво да покаже / намалено движение → старото поведение.
+function ticketFly(evId){
+  try{
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
+    if(!document.body.animate)return false;
+    const mine=RES.filter(r=>isMine(r)&&r.event_id===evId&&!['cancelled','declined'].includes(r.status)).sort((a,b)=>String(a.created_at||'')<String(b.created_at||'')?1:-1)[0];
+    if(!mine)return false;
+    // платено с карта: базата потвърждава след секунда-две (webhook) → показваме билета като потвърден, какъвто ще стане
+    const ev=EVENTS.find(x=>x.id===evId), shown=Object.assign({},mine,{status:'confirmed'}); if(mine.status==='pending_payment'||(ev&&tierPrice(ev,mine.kind||'physical')>0))shown.paid=true;
+    const bg=lang==='bg', ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;z-index:4000;background:rgba(28,28,27,.55);opacity:0;transition:opacity .3s,background .3s;';
+    ov.innerHTML=`<div id="tf_slot" style="position:absolute;left:8px;right:8px;top:calc(18vh - 4px);height:8px;border-radius:4px;background:#1c1c1b;transition:opacity .25s;z-index:2;"></div>
+      <div id="tf_clip" style="position:absolute;left:18px;right:18px;top:18vh;height:60vh;overflow:hidden;"><div id="tf_card" style="position:relative;pointer-events:none;">${resCard(shown)}</div></div>
+      <div id="tf_msg" style="position:absolute;left:0;right:0;top:calc(18vh + 190px);text-align:center;color:#ebebd6;font-size:15px;opacity:0;transition:opacity .3s;">${bg?'Мястото е запазено':'Your seat is booked'}<br><span style="font-size:12.5px;opacity:.85;">${bg?'билетът е в Профил':'your ticket is in Profile'}</span></div>`;
+    document.body.appendChild(ov);
+    const card=ov.querySelector('#tf_card'), inner=card.firstElementChild, clip=ov.querySelector('#tf_clip'), slot=ov.querySelector('#tf_slot'), msg=ov.querySelector('#tf_msg');
+    if(!inner){ov.remove();return false;}
+    inner.classList.remove('stamped'); inner.style.margin='0'; inner.style.opacity='1'; inner.style.boxShadow='none'; inner.removeAttribute('onclick'); inner.removeAttribute('data-swipecancel');
+    inner.querySelectorAll('button,a').forEach(x=>x.remove());
+    const sh=document.createElement('div'); sh.style.cssText='position:absolute;top:-20%;left:-40%;width:28%;height:140%;background:rgba(255,255,255,.7);transform:skewX(-20deg);opacity:0;pointer-events:none;'; inner.appendChild(sh);
+    msg.style.top='calc(18vh + '+(card.offsetHeight+26)+'px)';
+    let done=false; const timers=[];
+    const finish=()=>{ if(done)return; done=true; timers.forEach(clearTimeout); try{ov.remove();}catch(e){} route(); };
+    ov.onclick=finish;
+    requestAnimationFrame(()=>{ ov.style.opacity='1'; });
+    const pr=card.animate([{transform:'translateY(-105%)'},{transform:'translateY(-70%)',offset:.25},{transform:'translateY(-68%)',offset:.32},{transform:'translateY(-35%)',offset:.58},{transform:'translateY(-33%)',offset:.65},{transform:'translateY(6px)'}],{duration:1300,easing:'linear',fill:'forwards'});
+    pr.onfinish=()=>{ if(done)return;
+      sh.animate([{left:'-40%',opacity:0},{opacity:1,offset:.2},{left:'120%',opacity:0}],{duration:700,easing:'ease-in-out'});
+      msg.style.opacity='1'; try{hap('light');}catch(e){}
+      timers.push(setTimeout(()=>{ if(done)return;
+        // цел: иконата „Профил“ в долното меню
+        const tabs=document.querySelectorAll('#tabbar a'), tgt=tabs[tabs.length-1], c=card.getBoundingClientRect();
+        let dx=0, dy=window.innerHeight-c.top;
+        if(tgt){ const t=tgt.getBoundingClientRect(); dx=(t.left+t.width/2)-(c.left+c.width/2); dy=(t.top+t.height/2)-(c.top+c.height/2); }
+        slot.style.opacity='0'; msg.style.opacity='0'; ov.style.background='rgba(28,28,27,0)'; clip.style.overflow='visible';
+        const fl=card.animate([{transform:'translate(0,6px) scale(1)',opacity:1},{transform:'translate(0,-10px) scale(1.03)',opacity:1,offset:.18},{transform:`translate(${dx*.6}px,${dy*.5}px) scale(.5) rotate(6deg)`,opacity:1,offset:.68},{transform:`translate(${dx}px,${dy}px) scale(.08) rotate(10deg)`,opacity:.2}],{duration:800,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'});
+        fl.onfinish=()=>{ if(done)return; try{ if(tgt)tgt.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:320}); hap('select'); }catch(e){} timers.push(setTimeout(finish,260)); };
+      },1700));
+    };
+    timers.push(setTimeout(finish,6000));   // предпазно: никога не остава на екрана
+    return true;
+  }catch(e){ try{document.querySelectorAll('body>div[style*="z-index:4000"]').forEach(x=>x.remove());}catch(_){} return false; }
 }
 // заглавие / кратко описание на събитие според езика (EN — ако е въведено в админа: „Заглавие на английски“ / „Кратко описание на английски“)
 const evT=e=>(lang==='en'&&e&&e.pub&&e.pub.title_en)?e.pub.title_en:((e&&e.title)||'');
