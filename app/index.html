@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=552"></script>
+<script src="../config.js?v=553"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=552"></script>
+<script src="../db.js?v=553"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -2789,6 +2789,7 @@ function profile(){
   const expiredBanner=(!active&&user.membership_until)?`<div class="ev" style="border:1px solid #82303d;margin-bottom:12px;"><h3 style="font-size:15px;color:#82303d;">${tr('memberExpiredTitle')}</h3><div class="m" style="color:#82303d;margin-top:3px;">${tr('memberExpiredMsg')}</div></div>`:'';
   return topbar(tr('profile'))+`<div class="page">
     ${expiredBanner}
+    ${canResView()?`<div class="ev" onclick="go('staffres')" style="margin-bottom:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;"><div><h3 style="font-size:15px;margin:0;">${lang==='bg'?'Резервации':'Reservations'}</h3><div style="color:var(--mid);font-size:12px;">${lang==='bg'?'Предстоящи маси и места — само преглед':'Upcoming tables and seats — view only'}</div></div><span style="color:var(--mid);">›</span></div>`:''}
     ${canOcc()?`<div class="ev" onclick="go('occupancy')" style="margin-bottom:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;"><div><h3 style="font-size:15px;margin:0;">${lang==='bg'?'Заетост на събитията':'Event occupancy'}</h3><div style="color:var(--mid);font-size:12px;">${lang==='bg'?'Колко места са заети за предстоящите събития':'Seats taken for upcoming events'}</div></div><span style="color:var(--mid);">›</span></div>`:''}
     ${canDoor()?`<div class="ev" onclick="go('door')" style="margin-bottom:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;"><div><h3 style="font-size:15px;margin:0;">${lang==='bg'?'Вход · скенер':'Door · scanner'}</h3><div style="color:var(--mid);font-size:12px;">${lang==='bg'?'Сканирай членска карта и отбележи присъствие':'Scan a membership card and check in'}</div></div><span style="font-size:20px;">›</span></div>`:''}
     ${isStaffView()?`<div class="ev" style="margin-bottom:12px;"><h3 style="font-size:15px;">${lang==='bg'?'Служебен акаунт':'Staff account'}</h3><p style="color:var(--mid);font-size:13px;">${lang==='bg'?'Без членство — достъп за преглед и до админ панела според правата ти.':'No membership — read-only access and admin panel per your permissions.'}</p></div>`:memberCard()}
@@ -3343,6 +3344,43 @@ const canDoor=()=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user
 let _doorStream=null,_doorRaf=0,_doorLast='',_doorBusy=false;
 // (13.12.2026) ЗАЕТОСТ НА СЪБИТИЯТА — за хора с право „occupancy“ (или админ). Само бройки (заявени + потвърдени места), без имена.
 const canOcc=()=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user.perms.includes('occupancy')&&(!user.perms_until||user.perms_until>=todayISO())));
+// (15.12.2026) РЕЗЕРВАЦИИТЕ за персонала — само преглед, без телефон и имейл (право „res_view“, „reservations“ или админ)
+const _permOk=p=>!!user&&(user.role==='admin'||(Array.isArray(user.perms)&&user.perms.includes(p)&&(!user.perms_until||user.perms_until>=todayISO())));
+const canResView=()=>_permOk('res_view')||_permOk('reservations');
+let SRES=undefined, sresF='all', sresAt=0;   // undefined = зарежда се; false = няма функцията/правото
+async function sresLoad(force){
+  if(!force&&SRES&&Date.now()-sresAt<60000)return;
+  const d=await DB.staffReservations(todayISO(),60); SRES=(d===null)?false:d; sresAt=Date.now();
+  if(location.hash.replace('#','')==='staffres')route();
+}
+function sresSet(f){ sresF=f; route(); }
+function sresView(){
+  const bg=lang==='bg', title=bg?'Резервации':'Reservations';
+  if(!canResView())return topbar(title)+`<div class="page"><div class="ev">${bg?'Нямате право за този екран.':'No permission.'}</div></div>`;
+  if(SRES===undefined||Date.now()-sresAt>60000)setTimeout(()=>sresLoad(SRES===undefined),0);
+  const chips=[['all',bg?'Всички':'All'],['rest',bg?'Ресторант':'Restaurant'],['ev',bg?'Събития':'Events']].map(c=>`<button type="button" class="chip ${sresF===c[0]?'on':''}" onclick="sresSet('${c[0]}')">${c[1]}</button>`).join('');
+  const head=`<div class="selrow" style="margin:0 0 10px;">${chips}<button type="button" class="chip" onclick="SRES=undefined;route()" style="margin-left:auto;">↻</button></div>`;
+  if(SRES===undefined)return topbar(title)+`<div class="page">${head}<div class="ev" style="color:var(--mid);">${bg?'Зареждане…':'Loading…'}</div></div>`;
+  if(SRES===false)return topbar(title)+`<div class="page">${head}<div class="ev" style="color:var(--mid);">${bg?'Списъкът още не е включен (нужен е SQL файлът 2026-12-15-staff-reservations.sql) или нямате право.':'The list is not enabled yet, or you have no permission.'}</div></div>`;
+  const isRest=r=>!r.event_id||(()=>{const e=EVENTS.find(x=>x.id===r.event_id);return !!e&&e.format==='table';})()||!!r.table_event_id;
+  const list=SRES.filter(r=>sresF==='all'||(sresF==='rest'?isRest(r):(!!r.event_id&&!isRest(r))));
+  if(!list.length)return topbar(title)+`<div class="page">${head}<div class="ev">${bg?'Няма предстоящи резервации.':'No upcoming reservations.'}</div></div>`;
+  const today=todayISO(), byDay={}; list.forEach(r=>{(byDay[r.date]=byDay[r.date]||[]).push(r);});
+  const WD=bg?['неделя','понеделник','вторник','сряда','четвъртък','петък','събота']:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const row=r=>{ const ev=r.event_id?EVENTS.find(x=>x.id===r.event_id):null, tev=r.table_event_id?EVENTS.find(x=>x.id===r.table_event_id):null;
+    const what=ev?evT(ev):(tev?(bg?'Маса след „':'Table after “')+evT(tev)+(bg?'“':'”'):(placeT(r.place)||(bg?'Маса':'Table')));
+    const st=r.checked_in?[bg?'влязъл':'checked in','#507044']:(r.status==='confirmed'?[r.paid?(bg?'платена':'paid'):(bg?'потвърдена':'confirmed'),'#507044']:[bg?'чака':'pending','#b5531e']);
+    const note=String(r.note||'').replace(/\[ПЛАЩАНЕ:[^\]]*\]\s*/g,'').trim();   // сумите не се показват тук
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line);">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><div style="font-weight:600;font-size:14px;min-width:0;">${r.time?esc(String(r.time).slice(0,5))+' · ':''}${esc(r.res_name||'—')}</div>
+        <div style="white-space:nowrap;font-size:12.5px;"><b>${r.party}</b> ${bg?(r.party===1?'човек':'души'):(r.party===1?'guest':'guests')} · <span style="color:${st[1]};">${st[0]}</span></div></div>
+      <div style="color:var(--mid);font-size:12px;margin-top:2px;">${esc(what)}${r.kind&&r.kind!=='physical'?' · '+(r.kind==='online'?(bg?'онлайн':'online'):(bg?'запис':'recording')):''}</div>
+      ${note?`<div style="color:var(--text);font-size:12.5px;margin-top:4px;line-height:1.4;">${esc(note)}</div>`:''}</div>`; };
+  const days=Object.keys(byDay).sort().map(d=>{ const dt=new Date(d+'T12:00:00'), tot=byDay[d].reduce((a,r)=>a+(r.party||1),0);
+    return `<div style="margin:14px 0 4px;display:flex;justify-content:space-between;align-items:baseline;"><div style="font-family:var(--serif);font-style:italic;font-size:17px;color:var(--cream);">${d===today?(bg?'Днес':'Today')+' · ':''}${WD[dt.getDay()]}, ${isoToEu(d)}</div><div style="color:var(--mid);font-size:12px;">${byDay[d].length} ${bg?'рез.':'res.'} · ${tot} ${bg?'души':'guests'}</div></div>
+      <div class="ev" style="padding:2px 16px;margin-bottom:6px;">${byDay[d].map(row).join('')}</div>`; }).join('');
+  return topbar(title)+`<div class="page">${head}<p style="color:var(--mid);font-size:12px;margin:0 0 2px;line-height:1.4;">${bg?'Предстоящите 60 дни — потвърдени и чакащи. Само преглед; за промяна — админ панелът.':'Next 60 days — confirmed and pending. View only; use the admin panel to change.'}</p>${days}</div>`;
+}
 let OCCG={}, occOpen=null;   // имена по събитие (зареждат се при отваряне на реда) + кой ред е разгънат
 async function occToggle(id){
   if(occOpen===id){occOpen=null;route();return;}
@@ -3571,6 +3609,7 @@ function renderPath(path,q,parts){
   else if(path==='account'){html=accountView();active='profile';}
   else if(path==='nominate'){html=appForm('nominate');active='profile';}
   else if(path==='company'){html=companyView();active='profile';}
+  else if(path==='staffres'){html=sresView();active='profile';}
   else if(path==='occupancy'){html=occView();active='profile';}
   else if(path==='door'){html=doorView();active='profile';setTimeout(doorStart,50);}
   else if(path.startsWith('ticket/')){html=ticketView(path.slice(7));active='profile';}

@@ -584,6 +584,13 @@ const mapResRow = r => ({ id: r.id, user_id: r.user_id || null, event_id: r.even
       try { const { data, error } = await sb.rpc('event_guests', { p_event: eventId }); if (error || !Array.isArray(data)) return null; return data; }
       catch (e) { return null; }
     },
+    // (15.12.2026) Резервациите за персонала в приложението — без телефон и имейл (2026-12-15-staff-reservations.sql; право res_view/reservations/админ).
+    // null = функцията липсва или грешка.
+    async staffReservations(fromIso, days) {
+      if (!LIVE) return null;
+      try { const { data, error } = await sb.rpc('staff_reservations', { p_from: fromIso, p_days: days || 60 }); if (error || !Array.isArray(data)) return null; return data; }
+      catch (e) { return null; }
+    },
     async hallSeats() {
       if (!LIVE) return null;
       try {
