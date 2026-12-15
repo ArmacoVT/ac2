@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=556"></script>
+<script src="config.js?v=557"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=556"></script>
+<script src="db.js?v=557"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1275,8 +1275,13 @@ function myposWallet(boxId,m,onPaid,onFail){
     const apple=!!MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE;
     const p=apple?MyPOSEmbedded.createApplePayButton(boxId,m.sessionToken,o):(MyPOSEmbedded.createGooglePayButton?MyPOSEmbedded.createGooglePayButton(boxId,m.sessionToken,o):null);
     dbg('опит: '+(apple?'Apple Pay':'Google Pay'));
-    if(p&&p.then)p.then(function(){ dbg('бутонът е готов'); }).catch(hide); else if(!p)hide('няма функция');
+    // (15.12.2026) SDK-то на myPOS слага бутона Apple Pay в рамка с име „IPCIFrame“ — същото име ползва и формата за карта.
+    // Ако бутонът е пръв на страницата, формата се зареждаше В НЕГО и го изтриваше. Затова преименуваме рамката на бутона.
+    const fix=()=>{ try{ if(!apple)return; const f=document.querySelector('#'+boxId+' iframe'); if(f&&f.id==='IPCIFrame'){ f.id='AC2WalletFrame'; f.name='AC2WalletFrame'; try{ f.contentWindow.name='AC2WalletFrame'; }catch(_){} dbg('рамката на бутона е преименувана'); } }catch(e){} };
+    fix();
+    if(p&&p.then)return p.then(function(){ fix(); dbg('бутонът е готов'); }).catch(function(e){ fix(); hide(e); }); else if(!p)hide('няма функция');
   }catch(e){ dbg('грешка: '+(e&&e.message||e)); }
+  return Promise.resolve();
 }
 // „платено ли е?“ — сървърът пита myPOS и потвърждава резервацията (нужно след Apple Pay / Google Pay)
 async function myposCheckPaid(m){ try{ const r=await fetch(m.urlCheck,{method:'GET'}); const j=await r.json(); return !!(j&&j.paid); }catch(e){ return false; } }
@@ -1294,7 +1299,8 @@ async function mountMyposSite(f,b,m){
   const paidOk=function(how){ if(_myposSite)_myposSite.paid=true; track('purchase',{where:'restaurant_'+how,value:m.amount,currency:'EUR'});
     f.innerHTML=`<div class="msg ok" style="font-size:16px;">${L('Плащането е прието. Мястото ви е запазено — билетът идва по имейл до няколко минути.','Payment received. Your seat is booked — the ticket will arrive by e-mail within a few minutes.')}</div>`; try{f.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
     (async()=>{ for(let i=0;i<8;i++){ if(await myposCheckPaid(m))break; await new Promise(r=>setTimeout(r,2000)); } })(); };   // сървърът пита myPOS и издава билета
-  myposWallet('embeddedButtons',m,function(){paidOk('wallet');},function(){ setMsg('bk_msg',L('Плащането не мина. Опитайте пак или въведете картата по-долу.','The payment did not go through. Try again or enter the card below.')); });
+  try{ await Promise.race([ myposWallet('embeddedButtons',m,function(){paidOk('wallet');},function(){ setMsg('bk_msg',L('Плащането не мина. Опитайте пак или въведете картата по-долу.','The payment did not go through. Try again or enter the card below.')); }), new Promise(r=>setTimeout(r,2500)) ]); }catch(e){}
+  if(!document.getElementById('myPOSEmbeddedCheckout'))return;
   try{
     MyPOSEmbedded.createPayment('myPOSEmbeddedCheckout', myposParams(m), { isSandbox:!!m.sandbox,
       onSuccess:function(){ paidOk('card'); },
