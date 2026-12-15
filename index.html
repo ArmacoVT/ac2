@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=571"></script>
+<script src="config.js?v=572"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=571"></script>
+<script src="db.js?v=572"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1270,7 +1270,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v571 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v572 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1354,7 +1354,8 @@ function restPayMethods(e){
 const pmHintSite=m=>m==='card'?pmCardHint():m==='bank'?L('След изпращане ще видите сметката и основанието за превода. Билетът идва по имейл, след като преводът постъпи и екипът потвърди.','After sending you will see the bank details and payment reference. The ticket is e-mailed once the transfer arrives and the team confirms.'):L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.');
 const pmBtnLabel=m=>m==='card'?L('Към плащане с карта','Continue to card payment'):L('Изпрати заявка','Send request');
 function restPayBlock(e){ const ms=restPayMethods(e), LBL={card:L('Карта','Card'),onsite:L('На място в ресторанта','At the restaurant'),bank:L('Банков превод','Bank transfer')};
-  return `<div><label>${L('Начин на плащане','Payment method')} *</label><div class="selrow" id="bk_pm" style="margin-bottom:6px;">${ms.map((m,k)=>`<button type="button" class="achip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="hint" id="bk_pmhint" style="margin:0 0 8px;">${pmHintSite(ms[0])}</div></div>`; }
+  // само карта → няма какво да се избира: блокът е скрит (бутонът и без това пише „Плати с карта“)
+  return `<div${ms.length===1&&ms[0]==='card'?' style="display:none;"':''}><label>${L('Начин на плащане','Payment method')} *</label><div class="selrow" id="bk_pm" style="margin-bottom:6px;">${ms.map((m,k)=>`<button type="button" class="achip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="hint" id="bk_pmhint" style="margin:0 0 8px;">${pmHintSite(ms[0])}</div></div>`; }
 function restDoneHtml(d){
   const amt=(d.amount/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB',{minimumFractionDigits:2})+' '+t('lv'), code=fmtTicketCode(d.ticket_code), b=restBank();
   const row=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);"><span style="opacity:.7;">${k}</span><b style="text-align:right;word-break:break-all;">${esc(v)}</b></div>`:'';
@@ -1371,7 +1372,7 @@ function restDoneHtml(d){
 const KID_AGES=['0','1','2','3','4','5','6','7','8','9','10','11','12+'];
 function kidsBlock(id,onch,paid,tiers){
   tiers=tiers||[]; const mx=tiers.length?Math.max(...tiers.map(x=>x.to)):0;
-  const hint=tiers.length?(L('Цена за деца: ','Children: ')+kidTiersText(tiers)+'. '+L('Над '+mx+' г. — като възрастен.','Over '+mx+' — adult price.')):(paid?L('Децата заемат място и плащат пълната цена.','Children take a seat and pay the full price.'):L('Децата влизат в общия брой гости.','Children are included in the total number of guests.'));
+  const hint=tiers.length?(L('Цена за деца: ','Children: ')+kidTiersText(tiers)+'. '+L('Над '+mx+' г. — като възрастен.','Over '+mx+' — adult price.')):(paid?'':L('Децата влизат в общия брой гости.','Children are included in the total number of guests.'));
   return `<div id="${id}" class="kidsbox" data-onch="${esc(onch||'')}" data-maxage="${tiers.length?mx:''}"><label>${L('От тях деца','Of which children')}${tiers.length?' ('+L('до '+mx+' г.','up to '+mx)+')':''}</label>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;"><select class="sel" data-kids style="width:110px;" onchange="kidsDraw('${id}');${onch||''}"><option value="0">0</option></select>
       <span class="hint" style="margin:0;flex:1;min-width:180px;">${hint}</span></div>

@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=571"></script>
+<script src="../config.js?v=572"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=571"></script>
+<script src="../db.js?v=572"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1412,7 +1412,8 @@ function restLegalBlock(e){
   return `<label class="tcheck" style="margin:12px 0 0;"><input type="checkbox" id="rterms_${e.id}"/><span style="font-size:13px;">${bg?'Прочетох и приемам ':'I have read and accept the '}${a(0)}, ${a(1)}${bg?' и ':' and the '}${a(2)}${bg?' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.':' of EM DI KEY KITCHEN OOD.'}</span></label>`;
 }
 function restPayBlock(id){ const bg=lang==='bg', e=EVENTS.find(x=>x.id===id), ms=restPayMethods(e), LBL={card:bg?'Карта':'Card',onsite:bg?'На място':'At the restaurant',bank:bg?'Банков превод':'Bank transfer'};
-  return `<div class="pmbox" style="margin:8px 0 10px;"><div style="font-size:13px;color:var(--mid);margin-bottom:6px;">${bg?'Начин на плащане':'Payment method'}</div><div class="selrow" id="pm_${id}" style="margin:0 0 6px;">${ms.map((m,k)=>`<button type="button" class="chip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="pmhint" style="font-size:12px;color:var(--muted);">${pmHint(ms[0])}</div></div>`; }
+  // само карта → няма какво да се избира: блокът е скрит (бутонът и без това пише „Плати с карта“)
+  return `<div class="pmbox" style="margin:8px 0 10px;${ms.length===1&&ms[0]==='card'?'display:none;':''}"><div style="font-size:13px;color:var(--mid);margin-bottom:6px;">${bg?'Начин на плащане':'Payment method'}</div><div class="selrow" id="pm_${id}" style="margin:0 0 6px;">${ms.map((m,k)=>`<button type="button" class="chip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="pmhint" style="font-size:12px;color:var(--muted);">${pmHint(ms[0])}</div></div>`; }
 // (15.12.2026) Карта през myPOS — формата е ВЪТРЕ в прозореца за билет (Embedded Checkout), както при Stripe.
 // Плащането се потвърждава от сървъра (известие от myPOS → функция mypos-notify); тук само чакаме резервацията да стане платена.
 // SDK-то на myPOS — зарежда се само при плащане с карта в ресторанта (както Stripe.js)
@@ -1433,7 +1434,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v571 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v572 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1536,12 +1537,12 @@ function copyFrom(btn,msg){ try{navigator.clipboard.writeText(btn.dataset.copy||
 const KID_AGES=['0','1','2','3','4','5','6','7','8','9','10','11','12+'];
 function kidsBlock(id,onch,paid,tiers){
   const bg=lang==='bg'; tiers=tiers||[]; const mx=tiers.length?Math.max(...tiers.map(x=>x.to)):0;
-  const hint=tiers.length?((bg?'Цена за деца: ':'Children: ')+kidTiersText(tiers)+'. '+(bg?'Над '+mx+' г. — като възрастен.':'Over '+mx+' — adult price.')):(paid?(bg?'Децата заемат място и плащат пълната цена.':'Children take a seat and pay the full price.'):(bg?'Децата влизат в общия брой гости.':'Children are included in the total number of guests.'));
+  const hint=tiers.length?((bg?'Цена за деца: ':'Children: ')+kidTiersText(tiers)+'. '+(bg?'Над '+mx+' г. — като възрастен.':'Over '+mx+' — adult price.')):(paid?'':(bg?'Децата влизат в общия брой гости.':'Children are included in the total number of guests.'));
   return `<div id="${id}" class="kidsbox" data-onch="${onch||''}" data-maxage="${tiers.length?mx:''}" style="margin:6px 0 12px;">
     <div class="qrow" style="padding:8px 0;"><span>${bg?'От тях деца':'Of which children'}${tiers.length?' <small style="color:var(--muted);">· '+(bg?'до '+mx+' г.':'up to '+mx)+'</small>':''}</span><div class="qstep"><button type="button" onclick="kidsQty('${id}',-1)">−</button><b class="kn">0</b><button type="button" onclick="kidsQty('${id}',1)">+</button></div></div>
     <input type="hidden" class="kv" value="0"/>
     <div class="kidsages" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
-    <div style="font-size:12px;color:var(--muted);margin-top:4px;">${hint}</div></div>`;
+    ${hint?`<div style="font-size:12px;color:var(--muted);margin-top:4px;">${hint}</div>`:''}</div>`;
 }
 // най-много деца = общ брой − 1 (поне един възрастен); при „9+“ — до 8
 function kidsMax(id){
