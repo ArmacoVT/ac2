@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=570"></script>
+<script src="../config.js?v=571"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=570"></script>
+<script src="../db.js?v=571"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1347,7 +1347,7 @@ function openBook(id,onlyKind){
     <div id="paybox_${e.id}" style="margin-top:14px;"></div>
     <div id="payhint_${e.id}" style="display:none;font-size:12px;color:var(--muted);margin-top:8px;">${lang==='bg'?'Избери начин на плащане, попълни данните и натисни „Плати" по-долу.':'Choose a payment method, fill in the details and press "Pay" below.'}</div>
     <button class="btn" id="buybtn_${e.id}" style="margin-top:14px;" onclick="confirmBuy('${e.id}')">—</button>
-    <div id="payerr_${e.id}" style="color:#82303d;font-size:13px;margin-top:8px;min-height:18px;"></div>`;
+    <div id="payerr_${e.id}" style="color:#82303d;font-size:13px;margin-top:8px;min-height:18px;"></div>${restManual(e)?restMerchantLine(e):''}`;
   document.body.appendChild(bd); document.body.appendChild(sh);
   document.body.style.overflow='hidden';
   requestAnimationFrame(()=>{bd.classList.add('open');sh.classList.add('open');selectTier(e.id,bookTier);});
@@ -1399,12 +1399,17 @@ function restDocsOpen(i){
   ov.querySelectorAll('#rdtabs button').forEach(b=>b.onclick=()=>show(+b.dataset.i)); show(i||0);
   ov.querySelector('#rdOk').onclick=()=>ov.remove();
 }
+// под бутона, дребно и центрирано: за какво се плаща + търговецът (изискване на myPOS — да се вижда в самия процес на плащане)
+function restMerchantLine(e){
+  const bg=lang==='bg', when=[e.date?String(e.date).split('-').reverse().join('.'):'',e.time||''].filter(Boolean).join(', ');
+  const x=((PUB&&PUB.general)||{}).rest_company, ov=String((x&&typeof x==='object'?(bg?(x.bg||x.en):(x.en||x.bg)):x)||'').trim(), co=ov||(window.AC2_REST?AC2_REST.short(lang):'');
+  return `<div id="rmerch_${e.id}" style="margin:2px 0 0;text-align:center;font-size:11px;line-height:1.5;color:var(--muted);">${bg?'Плащане за':'Payment for'} „${esc(evT(e))}“${when?' — '+esc(when):''}<br>${bg?'Търговец':'Merchant'}: ${esc(co)}</div>`;
+}
 function restLegalBlock(e){
   const bg=lang==='bg', R=window.AC2_REST||{}, d=REST_DOCS(), when=[e.date?String(e.date).split('-').reverse().join('.'):'',e.time||''].filter(Boolean).join(', ');
   const a=i=>`<a href="#" onclick="event.preventDefault();event.stopPropagation();restDocsOpen(${i});" style="color:var(--gold);text-decoration:underline;">${bg?['Общите условия','Политиката за отказ и връщане на суми','Политиката за поверителност'][i]:d[i][1]}</a>`;
   const x=((PUB&&PUB.general)||{}).rest_company, ov=String((x&&typeof x==='object'?(bg?(x.bg||x.en):(x.en||x.bg)):x)||'').trim(), co=ov||(window.AC2_REST?AC2_REST.short(lang):'');
-  return `<div id="rmerch_${e.id}" style="margin:12px 0 0;font-size:12px;line-height:1.5;color:var(--muted);">${esc(co)}<br>${bg?'Куверт за':'Cover charge for'} „${esc(evT(e))}“${when?' — '+esc(when):''}</div>
-    <label class="tcheck" style="margin:10px 0 0;"><input type="checkbox" id="rterms_${e.id}"/><span style="font-size:13px;">${bg?'Прочетох и приемам ':'I have read and accept the '}${a(0)}, ${a(1)}${bg?' и ':' and the '}${a(2)}${bg?' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.':' of EM DI KEY KITCHEN OOD.'}</span></label>`;
+  return `<label class="tcheck" style="margin:12px 0 0;"><input type="checkbox" id="rterms_${e.id}"/><span style="font-size:13px;">${bg?'Прочетох и приемам ':'I have read and accept the '}${a(0)}, ${a(1)}${bg?' и ':' and the '}${a(2)}${bg?' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.':' of EM DI KEY KITCHEN OOD.'}</span></label>`;
 }
 function restPayBlock(id){ const bg=lang==='bg', e=EVENTS.find(x=>x.id===id), ms=restPayMethods(e), LBL={card:bg?'Карта':'Card',onsite:bg?'На място':'At the restaurant',bank:bg?'Банков превод':'Bank transfer'};
   return `<div class="pmbox" style="margin:8px 0 10px;"><div style="font-size:13px;color:var(--mid);margin-bottom:6px;">${bg?'Начин на плащане':'Payment method'}</div><div class="selrow" id="pm_${id}" style="margin:0 0 6px;">${ms.map((m,k)=>`<button type="button" class="chip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="pmhint" style="font-size:12px;color:var(--muted);">${pmHint(ms[0])}</div></div>`; }
@@ -1428,7 +1433,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v570 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v571 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');

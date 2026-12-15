@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=570"></script>
+<script src="config.js?v=571"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=570"></script>
+<script src="db.js?v=571"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1144,13 +1144,13 @@ function bookingBox(e){
       <div class="r2"><div><label>${t('email')} *</label><input name="email" type="email" required autocomplete="email"/></div><div><label>${t('phone')} *</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+359 …"/></div></div>
       <div><label>${L('Забележки (по избор)','Notes (optional)')}</label><textarea name="note" rows="2" maxlength="500" placeholder="${L('напр. алергии, специални изисквания, с кого искате да седнете','e.g. allergies, special requests, who you would like to sit with')}"></textarea></div>
       <label class="chk"><input type="checkbox" name="consent"/> <span>${t('consentContact')}</span></label>
-      ${(isDinner(e)&&unit>0)?restMerchantHtml(e):''}
       ${unit>0?((isDinner(e))?`<label class="chk"><input type="checkbox" name="terms"/> <span>${restTermsLabel()}</span></label>`:`<label class="chk"><input type="checkbox" name="terms"/> <span>${L('Прочетох и приемам <a href="#/legal/terms" target="_blank" rel="noopener">Общите условия</a> и условията за <a href="#/legal/payments" target="_blank" rel="noopener">плащане, доставка и отказ</a>.','I have read and accept the <a href="#/legal/terms" target="_blank" rel="noopener">Terms</a> and the <a href="#/legal/payments" target="_blank" rel="noopener">payment, delivery and cancellation</a> terms.')}</span></label>`):''}
       <div id="bk_captcha" class="cap"></div>
       <div id="bk_pay" style="display:none;margin:6px 0;"></div>
       <div class="msg" id="bk_msg"></div>
       <div><button class="btn" type="button" id="bk_btn" onclick="submitTicket(this.form,'${esc(e.id)}')">${restManual(e)?pmBtnLabel(restPayMethods(e)[0]):(unit>0?t('pay'):(evEntry(e)==='rsvp'?L('Запази място','Reserve a seat'):t('reserve')))}</button></div>
       ${unit>0&&!restManual(e)?`<div class="hint">${t('cardHint')}</div>`:''}
+      ${(isDinner(e)&&unit>0)?restMerchantHtml(e):''}
     </form>`;
   return `<div class="bookbox" id="booking">
     <div class="k">${t('bookTitle')}</div>${inner}</div>`;
@@ -1270,7 +1270,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v570 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v571 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1629,7 +1629,8 @@ const REST_DOCS=()=>[['rest-terms',L('Общи условия','Terms')],['rest-
 function restMerchantHtml(e){
   const when=[e.date?fmtD(e.date,true):'',e.time||''].filter(Boolean).join(', ');
   const co=String(pT('general.rest_company')||'').trim()||(window.AC2_REST?AC2_REST.short(lang):'');
-  return `<div class="hint" id="bk_merchant" style="margin:2px 0 0;font-size:12.5px;line-height:1.5;">${esc(co)}<br>${L('Куверт за','Cover charge for')} „${esc(evTitle(e))}“${when?' — '+esc(when):''}</div>`;
+  // под бутона, дребно: за какво се плаща + търговецът (изискване на myPOS — да се вижда в самия процес на плащане)
+  return `<div class="hint" id="bk_merchant" style="margin:10px 0 0;font-size:11.5px;line-height:1.5;opacity:.85;">${L('Плащане за','Payment for')} „${esc(evTitle(e))}“${when?' — '+esc(when):''}<br>${L('Търговец','Merchant')}: ${esc(co)}</div>`;
 }
 function restTermsLabel(){ const d=REST_DOCS(), bgn=['Общите условия','Политиката за отказ и връщане на суми','Политиката за поверителност'], a=i=>`<a href="#/legal/${d[i][0]}" target="_blank" rel="noopener">${lang==='bg'?bgn[i]:d[i][1]}</a>`;
   return L('Прочетох и приемам ','I have read and accept the ')+a(0)+', '+a(1)+L(' и ',' and the ')+a(2)+L(' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.',' of EM DI KEY KITCHEN OOD.'); }
