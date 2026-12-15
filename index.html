@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=559"></script>
+<script src="config.js?v=561"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=559"></script>
+<script src="db.js?v=561"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1258,8 +1258,9 @@ function loadMyposSdk(){
   window.__myposSdkP=new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://developers.mypos.com/repository/mypos-embedded-sdk.js'; s.onload=()=>ok(); s.onerror=()=>{window.__myposSdkP=null;no(new Error('sdk'));}; document.head.appendChild(s); });
   return window.__myposSdkP;
 }
-function myposParams(m){ return { sid:m.sid, ipcLanguage:m.lang||'bg', walletNumber:m.walletNumber, amount:m.amount, currency:m.currency||'EUR', orderID:m.orderID, urlNotify:m.urlNotify, urlOk:location.href, urlCancel:location.href, keyIndex:m.keyIndex,
-  cartItems:[{article:m.article||'AC2 Table', quantity:1, price:m.amount, currency:m.currency||'EUR'}] }; }
+// имейлът на платеца се подава на формата на myPOS (иска го за 3-D Secure/разписката) — така човекът не го въвежда втори път
+function myposParams(m,email){ const em=String(email||'').trim(); return Object.assign(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)?{customerEmail:em}:{}, { sid:m.sid, ipcLanguage:m.lang||'bg', walletNumber:m.walletNumber, amount:m.amount, currency:m.currency||'EUR', orderID:m.orderID, urlNotify:m.urlNotify, urlOk:location.href, urlCancel:location.href, keyIndex:m.keyIndex,
+  cartItems:[{article:m.article||'AC2 Table', quantity:1, price:m.amount, currency:m.currency||'EUR'}] }); }
 function myposAbandon(m){ try{ if(m&&m.urlCancel)fetch(m.urlCancel,{method:'GET',keepalive:true}).catch(()=>{}); }catch(e){} }
 // Бутон Apple Pay / Google Pay над формата за карта (ако сървърът е издал платежна сесия и устройството го поддържа)
 function myposWallet(boxId,m,onPaid,onFail){
@@ -1268,7 +1269,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v559 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v560 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     const o={isSandbox:!!m.sandbox,merchantName:'AC2 Table',onSuccess:function(){onPaid();},onDecline:function(e){ dbg('decline: '+(function(){try{return JSON.stringify(e);}catch(_){return String(e);}})()); onFail(); }};
     const hide=e=>{ dbg('бутонът не се създаде: '+(function(){try{return (e&&e.message)||JSON.stringify(e);}catch(_){return String(e);}})()); const el=document.getElementById(boxId); if(el)el.style.display='none'; };
@@ -1303,7 +1304,7 @@ async function mountMyposSite(f,b,m){
   try{ await Promise.race([ myposWallet('embeddedButtons',m,function(){paidOk('wallet');},function(){ setMsg('bk_msg',L('Плащането не мина. Опитайте пак или въведете картата по-долу.','The payment did not go through. Try again or enter the card below.')); }), new Promise(r=>setTimeout(r,2500)) ]); }catch(e){}
   if(!document.getElementById('myPOSEmbeddedCheckout'))return;
   try{
-    MyPOSEmbedded.createPayment('myPOSEmbeddedCheckout', myposParams(m), { isSandbox:!!m.sandbox,
+    MyPOSEmbedded.createPayment('myPOSEmbeddedCheckout', myposParams(m,f.email&&f.email.value), { isSandbox:!!m.sandbox,
       onSuccess:function(){ paidOk('card'); },
       onError:function(){ setMsg('bk_msg',L('Плащането не мина. Проверете данните на картата или опитайте с друга.','The payment did not go through. Check the card details or try another card.')); } });
     setTimeout(()=>{ try{ box.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} },500);

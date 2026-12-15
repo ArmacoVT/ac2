@@ -196,7 +196,7 @@ const mapResRow = r => ({ id: r.id, user_id: r.user_id || null, event_id: r.even
   kind: r.kind || '', paid: !!r.paid,
   name: r.res_name || r.guest_name || '', email: r.contact_email || r.guest_email || '', phone: r.contact_phone || r.guest_phone || '',
   guest: !r.user_id && !!r.guest_email, refunded_at: r.refunded_at || '', refund_cents: r.refund_cents || 0, checked_in_at: r.checked_in_at || '', ticket_code: safeCode(r.ticket_code),
-  seen_at: r.seen_at || '', created_at: r.created_at || '', pay_method: r.pay_method || '', sold_at: r.sold_at || '', paid_cents: r.paid_cents || 0, stripe_pi: r.stripe_pi || '' });
+  seen_at: r.seen_at || '', created_at: r.created_at || '', pay_method: r.pay_method || '', sold_at: r.sold_at || '', paid_cents: r.paid_cents || 0, stripe_pi: r.stripe_pi || '', mypos_trnref: r.mypos_trnref || '' });
   window.placeName = placeName;
   const fmtId = (f) => FMT_ALIAS[f] || f;
   const SEED = [
@@ -1037,7 +1037,7 @@ const mapResRow = r => ({ id: r.id, user_id: r.user_id || null, event_id: r.even
     async refundReservation(id, cents) {
       if (!LIVE) return { error: { message: 'demo' } };
       const { data, error } = await invokeFn('refund-payment', { body: { reservation_id: id, amount_cents: cents || undefined } });
-      if (error) return { error: { message: (data && data.error) || error.message } };
+      if (error) { let msg = (data && data.error) || error.message; try { const bb = await error.context.json(); if (bb && bb.error) msg = bb.error; } catch (e) {} return { error: { message: msg } }; }   // истинската причина, не „non-2xx“
       if (data && data.error) return { error: { message: data.error } };
       return { data };
     },
