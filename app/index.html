@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=568"></script>
+<script src="../config.js?v=570"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=568"></script>
+<script src="../db.js?v=570"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1382,7 +1382,7 @@ function restPayMethods(e){
 }
 // (15.12.2026) Изискване на myPOS: търговецът (фирмата на ресторанта) и какво се плаща се виждат В САМИЯ процес на плащане,
 // а клиентът приема САМО нейните документи (не тези на клуба). Текстовете: Публичен сайт → Правна информация (legal.rest_*).
-function restCo(){ const v=String(((PUB&&PUB.general)||{}).rest_company||'').trim(); return v||(window.AC2_REST?AC2_REST.line(lang):''); }
+function restCo(){ const x=((PUB&&PUB.general)||{}).rest_company; const v=String((x&&typeof x==='object'?(lang==='bg'?(x.bg||x.en):(x.en||x.bg)):x)||'').trim(); return v||(window.AC2_REST?AC2_REST.line(lang):''); }   // полето в админа е двуезично ({bg,en})
 const REST_DOCS=()=>{const bg=lang==='bg';return [['rest_terms',bg?'Общи условия':'Terms'],['rest_refund',bg?'Политика за отказ и връщане на суми':'Cancellation and Refund Policy'],['rest_privacy',bg?'Политика за поверителност':'Privacy Policy']];};
 function restDocText(k){ const pick=o=>{ if(!o)return ''; if(typeof o==='string')return o; return (lang==='bg'?(o.bg||o.en):(o.en||o.bg))||''; };
   return pick(((PUB&&PUB.legal)||{})[k])||pick(((window.PUB_DEFAULTS||{}).legal||{})[k]); }
@@ -1402,10 +1402,8 @@ function restDocsOpen(i){
 function restLegalBlock(e){
   const bg=lang==='bg', R=window.AC2_REST||{}, d=REST_DOCS(), when=[e.date?String(e.date).split('-').reverse().join('.'):'',e.time||''].filter(Boolean).join(', ');
   const a=i=>`<a href="#" onclick="event.preventDefault();event.stopPropagation();restDocsOpen(${i});" style="color:var(--gold);text-decoration:underline;">${bg?['Общите условия','Политиката за отказ и връщане на суми','Политиката за поверителност'][i]:d[i][1]}</a>`;
-  return `<div id="rmerch_${e.id}" style="margin:12px 0 0;padding:11px 13px;border:1px solid var(--line-soft);border-radius:14px;font-size:12.5px;line-height:1.5;color:var(--mid);">
-      <b>${bg?'Търговец':'Merchant'}:</b> ${esc(restCo())}<br>
-      ${bg?'Ресторант AC² Table':'AC² Table restaurant'} — ${esc(R.venue?(bg?R.venue.bg:R.venue.en):'')} · ${esc(R.email||'')} · ${esc(R.phone||'')}<br>
-      <b>${bg?'Плащате':'You are paying for'}:</b> ${bg?'куверт (резервация на места) за събитието':'cover charge (seat reservation) for the event'} „${esc(evT(e))}“${when?' — '+esc(when):''}. ${bg?'Сумата е в „Общо“ по-горе.':'The amount is shown in "Total" above.'}</div>
+  const x=((PUB&&PUB.general)||{}).rest_company, ov=String((x&&typeof x==='object'?(bg?(x.bg||x.en):(x.en||x.bg)):x)||'').trim(), co=ov||(window.AC2_REST?AC2_REST.short(lang):'');
+  return `<div id="rmerch_${e.id}" style="margin:12px 0 0;font-size:12px;line-height:1.5;color:var(--muted);">${esc(co)}<br>${bg?'Куверт за':'Cover charge for'} „${esc(evT(e))}“${when?' — '+esc(when):''}</div>
     <label class="tcheck" style="margin:10px 0 0;"><input type="checkbox" id="rterms_${e.id}"/><span style="font-size:13px;">${bg?'Прочетох и приемам ':'I have read and accept the '}${a(0)}, ${a(1)}${bg?' и ':' and the '}${a(2)}${bg?' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.':' of EM DI KEY KITCHEN OOD.'}</span></label>`;
 }
 function restPayBlock(id){ const bg=lang==='bg', e=EVENTS.find(x=>x.id===id), ms=restPayMethods(e), LBL={card:bg?'Карта':'Card',onsite:bg?'На място':'At the restaurant',bank:bg?'Банков превод':'Bank transfer'};
@@ -1430,7 +1428,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v568 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v570 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');

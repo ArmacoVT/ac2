@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=568"></script>
+<script src="config.js?v=570"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=568"></script>
+<script src="db.js?v=570"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1270,7 +1270,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v568 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v570 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1627,11 +1627,9 @@ function restCompany(){ return String(pT('general.rest_company')||'').trim()||(w
 // а при плащане към AC² Table клиентът вижда само документите на фирмата на ресторанта.
 const REST_DOCS=()=>[['rest-terms',L('Общи условия','Terms')],['rest-refund',L('Политика за отказ и връщане на суми','Cancellation and Refund Policy')],['rest-privacy',L('Политика за поверителност','Privacy Policy')]];
 function restMerchantHtml(e){
-  const R=window.AC2_REST||{}, when=[e.date?fmtD(e.date,true):'',e.time||''].filter(Boolean).join(', ');
-  return `<div class="hint" id="bk_merchant" style="margin:2px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;line-height:1.55;">
-    <b>${L('Търговец','Merchant')}:</b> ${esc(restCompany())}<br>
-    ${L('Ресторант AC² Table','AC² Table restaurant')} — ${esc(R.venue?(lang==='en'?R.venue.en:R.venue.bg):'')} · ${esc(R.email||'')} · ${esc(R.phone||'')}<br>
-    <b>${L('Плащате','You are paying for')}:</b> ${L('куверт (резервация на места) за събитието','cover charge (seat reservation) for the event')} „${esc(evTitle(e))}“${when?' — '+esc(when):''}. ${L('Сумата е посочена по-горе.','The amount is shown above.')}</div>`;
+  const when=[e.date?fmtD(e.date,true):'',e.time||''].filter(Boolean).join(', ');
+  const co=String(pT('general.rest_company')||'').trim()||(window.AC2_REST?AC2_REST.short(lang):'');
+  return `<div class="hint" id="bk_merchant" style="margin:2px 0 0;font-size:12.5px;line-height:1.5;">${esc(co)}<br>${L('Куверт за','Cover charge for')} „${esc(evTitle(e))}“${when?' — '+esc(when):''}</div>`;
 }
 function restTermsLabel(){ const d=REST_DOCS(), bgn=['Общите условия','Политиката за отказ и връщане на суми','Политиката за поверителност'], a=i=>`<a href="#/legal/${d[i][0]}" target="_blank" rel="noopener">${lang==='bg'?bgn[i]:d[i][1]}</a>`;
   return L('Прочетох и приемам ','I have read and accept the ')+a(0)+', '+a(1)+L(' и ',' and the ')+a(2)+L(' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.',' of EM DI KEY KITCHEN OOD.'); }

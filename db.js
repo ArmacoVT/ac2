@@ -59,6 +59,7 @@ window.AC2_REST={name:'ЕМ ДИ КЕЙ КИЧЪН ООД',eik:'207861633',vat:'
   seat:{bg:'с. Арбанаси, общ. Велико Търново, ул. „Георги Кърджиев“ № 1',en:'1 Georgi Kardzhiev St., Arbanasi, Veliko Tarnovo Municipality'},
   venue:{bg:'гр. Велико Търново, ул. „Христо Ботев“ № 3',en:'3 Hristo Botev St., Veliko Tarnovo'},
   email:'welcome@ac2.bg',phone:'+359 878 958 888',
+  short(lang){const en=lang==='en';return this.name+(en?', UIC ':', ЕИК ')+this.eik+', '+(en?this.seat.en:this.seat.bg);},
   line(lang){const en=lang==='en';return this.name+(en?', UIC ':', ЕИК ')+this.eik+(en?', VAT No. ':', ДДС № ')+this.vat+', '+(en?this.seat.en:this.seat.bg);}};
 window.PUB_DEFAULTS={
   general:{
