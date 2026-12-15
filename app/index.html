@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=566"></script>
+<script src="../config.js?v=568"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=566"></script>
+<script src="../db.js?v=568"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1343,6 +1343,7 @@ function openBook(id,onlyKind){
     <div id="partyrow_${e.id}">${partyInner}</div>
     <input id="bp_${e.id}" type="hidden" value="1"/>
     <div class="qrow"><span>${lang==='bg'?'Общо':'Total'}</span><b id="bt_${e.id}" style="color:var(--gold);">—</b></div>
+    ${restManual(e)?restLegalBlock(e):''}
     <div id="paybox_${e.id}" style="margin-top:14px;"></div>
     <div id="payhint_${e.id}" style="display:none;font-size:12px;color:var(--muted);margin-top:8px;">${lang==='bg'?'Избери начин на плащане, попълни данните и натисни „Плати" по-долу.':'Choose a payment method, fill in the details and press "Pay" below.'}</div>
     <button class="btn" id="buybtn_${e.id}" style="margin-top:14px;" onclick="confirmBuy('${e.id}')">—</button>
@@ -1379,6 +1380,34 @@ function restPayMethods(e){
   if(!out.length)out=['onsite','bank'].filter(m=>avail[m]);
   return out;
 }
+// (15.12.2026) Изискване на myPOS: търговецът (фирмата на ресторанта) и какво се плаща се виждат В САМИЯ процес на плащане,
+// а клиентът приема САМО нейните документи (не тези на клуба). Текстовете: Публичен сайт → Правна информация (legal.rest_*).
+function restCo(){ const v=String(((PUB&&PUB.general)||{}).rest_company||'').trim(); return v||(window.AC2_REST?AC2_REST.line(lang):''); }
+const REST_DOCS=()=>{const bg=lang==='bg';return [['rest_terms',bg?'Общи условия':'Terms'],['rest_refund',bg?'Политика за отказ и връщане на суми':'Cancellation and Refund Policy'],['rest_privacy',bg?'Политика за поверителност':'Privacy Policy']];};
+function restDocText(k){ const pick=o=>{ if(!o)return ''; if(typeof o==='string')return o; return (lang==='bg'?(o.bg||o.en):(o.en||o.bg))||''; };
+  return pick(((PUB&&PUB.legal)||{})[k])||pick(((window.PUB_DEFAULTS||{}).legal||{})[k]); }
+function restDocsOpen(i){
+  const bg=lang==='bg', docs=REST_DOCS(), R=window.AC2_REST||{};
+  const ov=document.createElement('div'); ov.className='rulesov'; ov.style.zIndex='2600';
+  ov.innerHTML=`<div class="rulescard"><div class="rh"><h3>${bg?'Ресторант AC² Table':'AC² Table restaurant'}</h3><div class="m">${esc(restCo())}</div></div>
+    <div class="ltabs" id="rdtabs">${docs.map((d,k)=>`<button data-i="${k}">${esc(d[1])}</button>`).join('')}</div>
+    <div class="rb" id="rdBody" style="white-space:pre-line;line-height:1.55;font-size:13px;padding-top:12px;padding-bottom:12px;"></div>
+    <div class="rf"><div class="m" style="color:var(--muted);font-size:12px;">${esc(R.email||'')} · ${esc(R.phone||'')}</div><div class="acts"><button class="btn" id="rdOk">${bg?'Затвори':'Close'}</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const body=ov.querySelector('#rdBody');
+  const show=n=>{ body.textContent=restDocText(docs[n][0]); body.scrollTop=0; ov.querySelectorAll('#rdtabs button').forEach((b,k)=>b.classList.toggle('on',k===n)); };
+  ov.querySelectorAll('#rdtabs button').forEach(b=>b.onclick=()=>show(+b.dataset.i)); show(i||0);
+  ov.querySelector('#rdOk').onclick=()=>ov.remove();
+}
+function restLegalBlock(e){
+  const bg=lang==='bg', R=window.AC2_REST||{}, d=REST_DOCS(), when=[e.date?String(e.date).split('-').reverse().join('.'):'',e.time||''].filter(Boolean).join(', ');
+  const a=i=>`<a href="#" onclick="event.preventDefault();event.stopPropagation();restDocsOpen(${i});" style="color:var(--gold);text-decoration:underline;">${bg?['Общите условия','Политиката за отказ и връщане на суми','Политиката за поверителност'][i]:d[i][1]}</a>`;
+  return `<div id="rmerch_${e.id}" style="margin:12px 0 0;padding:11px 13px;border:1px solid var(--line-soft);border-radius:14px;font-size:12.5px;line-height:1.5;color:var(--mid);">
+      <b>${bg?'Търговец':'Merchant'}:</b> ${esc(restCo())}<br>
+      ${bg?'Ресторант AC² Table':'AC² Table restaurant'} — ${esc(R.venue?(bg?R.venue.bg:R.venue.en):'')} · ${esc(R.email||'')} · ${esc(R.phone||'')}<br>
+      <b>${bg?'Плащате':'You are paying for'}:</b> ${bg?'куверт (резервация на места) за събитието':'cover charge (seat reservation) for the event'} „${esc(evT(e))}“${when?' — '+esc(when):''}. ${bg?'Сумата е в „Общо“ по-горе.':'The amount is shown in "Total" above.'}</div>
+    <label class="tcheck" style="margin:10px 0 0;"><input type="checkbox" id="rterms_${e.id}"/><span style="font-size:13px;">${bg?'Прочетох и приемам ':'I have read and accept the '}${a(0)}, ${a(1)}${bg?' и ':' and the '}${a(2)}${bg?' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.':' of EM DI KEY KITCHEN OOD.'}</span></label>`;
+}
 function restPayBlock(id){ const bg=lang==='bg', e=EVENTS.find(x=>x.id===id), ms=restPayMethods(e), LBL={card:bg?'Карта':'Card',onsite:bg?'На място':'At the restaurant',bank:bg?'Банков превод':'Bank transfer'};
   return `<div class="pmbox" style="margin:8px 0 10px;"><div style="font-size:13px;color:var(--mid);margin-bottom:6px;">${bg?'Начин на плащане':'Payment method'}</div><div class="selrow" id="pm_${id}" style="margin:0 0 6px;">${ms.map((m,k)=>`<button type="button" class="chip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="pmhint" style="font-size:12px;color:var(--muted);">${pmHint(ms[0])}</div></div>`; }
 // (15.12.2026) Карта през myPOS — формата е ВЪТРЕ в прозореца за билет (Embedded Checkout), както при Stripe.
@@ -1401,7 +1430,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v566 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v568 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1588,6 +1617,8 @@ async function confirmBuy(id){
   const e=EVENTS.find(x=>x.id===id); if(!e)return;
   if(!canBookNow(e)){fail(tr('bookFrom')+' '+bookOpenISO(e).split('-').reverse().join('.'));return;}
   const kind=bookTier;
+  // (15.12.2026) платено събитие в ресторанта: без приети документи на търговеца (ЕМ ДИ КЕЙ КИЧЪН ООД) няма заявка/плащане
+  if(kind==='physical'&&restManual(e)){ const c=document.getElementById('rterms_'+id); if(c&&!c.checked){ fail(lang==='bg'?'Нужно е да приемете условията на търговеца, за да продължите.':'Please accept the merchant\'s terms to continue.'); c.closest('label')?.scrollIntoView({block:'center',behavior:'smooth'}); return; } }
   const big=kind==='physical'&&e.format==='table'&&!!document.getElementById('bigp_'+id)?.checked;   // група 9+ (само безплатни) → заявка за обаждане
   const party=(kind==='physical')?(big?9:(parseInt(document.getElementById('bp_'+id)?.value||'1',10)||1)):1;
   const bname=(document.getElementById('bn_'+id)?.value||'').trim()||user.full_name||user.username||user.email;

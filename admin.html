@@ -190,8 +190,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="legal.js"></script>
-<script src="config.js?v=566"></script>
-<script src="db.js?v=566"></script>
+<script src="config.js?v=568"></script>
+<script src="db.js?v=568"></script>
 <script>
 const MEMBERS=[{id:'founder',t:'Founder'},{id:'founding',t:'Founding Member'},{id:'club',t:'Club Member'},{id:'alumni',t:'Alumni Member'},{id:'corporate',t:'Corporate Member'}];
 const FORMATS=['culture','table','conversation','community','online'];
@@ -2670,7 +2670,8 @@ const PUB_SCHEMA=[
     ]})
   ]},
   {id:'legal',title:'Правна информация, поверителност, бисквитки',fields:[
-    F('legal.terms','bit','Правна информация / Общи условия',{rows:10}),F('legal.privacy','bit','Политика за поверителност',{rows:10}),F('legal.payments','bit','Плащане, доставка, отказ и връщане на суми (страница ac2.bg/#/legal/payments; линк долу на сайта и до отметката при плащане)',{rows:14}),F('legal.cookies','bit','Бисквитки — текст на страницата',{rows:4})
+    F('legal.terms','bit','Правна информация / Общи условия',{rows:10}),F('legal.privacy','bit','Политика за поверителност',{rows:10}),F('legal.payments','bit','Плащане, доставка, отказ и връщане на суми (страница ac2.bg/#/legal/payments; линк долу на сайта и до отметката при плащане)',{rows:14}),F('legal.cookies','bit','Бисквитки — текст на страницата',{rows:4}),
+    F('legal.rest_terms','bit','РЕСТОРАНТ (ЕМ ДИ КЕЙ КИЧЪН ООД) — Общи условия (страница ac2.bg/#/legal/rest-terms; приемат се с отметка при плащане към AC² Table)',{rows:14}),F('legal.rest_refund','bit','РЕСТОРАНТ — Политика за отказ и връщане на суми (ac2.bg/#/legal/rest-refund)',{rows:12}),F('legal.rest_privacy','bit','РЕСТОРАНТ — Политика за поверителност (ac2.bg/#/legal/rest-privacy)',{rows:12})
   ]}
 ];
 

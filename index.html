@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=566"></script>
+<script src="config.js?v=568"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=566"></script>
+<script src="db.js?v=568"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -722,7 +722,7 @@ function footer(){
       <div><h4>AC²</h4>${NAV().filter(n=>n.id).map(n=>`<a href="#/${n.id}">${esc(n.l)}</a>`).join('')}</div>
       <div><h4>${t('install')}</h4><div class="v" style="font-size:13px;">${esc(pT('home.app.body'))}</div>${storeButtons('gilt sm')}</div>
     </div>
-    <div class="copy"><div>© ${new Date().getFullYear()} American College Arcus Club · „Американски колеж Аркус“ АД, ЕИК 104693193${restCompany()?`<br><span style="opacity:.85;">${L('Ресторант AC² Table','Restaurant AC² Table')}: ${esc(restCompany())}</span>`:''}</div>
+    <div class="copy"><div>© ${new Date().getFullYear()} American College Arcus Club · „Американски колеж Аркус“ АД, ЕИК 104693193${restCompany()?`<br><span style="opacity:.85;">${L('Ресторант AC² Table','Restaurant AC² Table')}: ${esc(restCompany())} · ${REST_DOCS().map(d=>`<a href="#/legal/${d[0]}">${d[1]}</a>`).join(' ')}</span>`:''}</div>
       <div><a href="#/legal/terms">${t('legal')}</a><a href="#/legal/payments">${L('Плащане, доставка и отказ','Payment, delivery, cancellation')}</a><a href="#/legal/privacy">${t('privacy')}</a><a href="#/legal/cookies">${t('cookies')}</a>${on('general.nav.login')?`<a href="${esc(APP_URL)}">${t('login')}</a>`:''}</div></div>
   </div>`;
 }
@@ -1144,7 +1144,8 @@ function bookingBox(e){
       <div class="r2"><div><label>${t('email')} *</label><input name="email" type="email" required autocomplete="email"/></div><div><label>${t('phone')} *</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+359 …"/></div></div>
       <div><label>${L('Забележки (по избор)','Notes (optional)')}</label><textarea name="note" rows="2" maxlength="500" placeholder="${L('напр. алергии, специални изисквания, с кого искате да седнете','e.g. allergies, special requests, who you would like to sit with')}"></textarea></div>
       <label class="chk"><input type="checkbox" name="consent"/> <span>${t('consentContact')}</span></label>
-      ${unit>0?`<label class="chk"><input type="checkbox" name="terms"/> <span>${L('Прочетох и приемам <a href="#/legal/terms" target="_blank" rel="noopener">Общите условия</a> и условията за <a href="#/legal/payments" target="_blank" rel="noopener">плащане, доставка и отказ</a>.','I have read and accept the <a href="#/legal/terms" target="_blank" rel="noopener">Terms</a> and the <a href="#/legal/payments" target="_blank" rel="noopener">payment, delivery and cancellation</a> terms.')}</span></label>`:''}
+      ${(isDinner(e)&&unit>0)?restMerchantHtml(e):''}
+      ${unit>0?((isDinner(e))?`<label class="chk"><input type="checkbox" name="terms"/> <span>${restTermsLabel()}</span></label>`:`<label class="chk"><input type="checkbox" name="terms"/> <span>${L('Прочетох и приемам <a href="#/legal/terms" target="_blank" rel="noopener">Общите условия</a> и условията за <a href="#/legal/payments" target="_blank" rel="noopener">плащане, доставка и отказ</a>.','I have read and accept the <a href="#/legal/terms" target="_blank" rel="noopener">Terms</a> and the <a href="#/legal/payments" target="_blank" rel="noopener">payment, delivery and cancellation</a> terms.')}</span></label>`):''}
       <div id="bk_captcha" class="cap"></div>
       <div id="bk_pay" style="display:none;margin:6px 0;"></div>
       <div class="msg" id="bk_msg"></div>
@@ -1189,7 +1190,7 @@ async function submitTicket(f,eventId){
   if(!validEmail(email)){setMsg('bk_msg',t('errEmail'));return false;}
   if(!validPhone(phone)){setMsg('bk_msg',t('errPhone'));return false;}
   if(!f.consent.checked){setMsg('bk_msg',t('errConsent'));return false;}
-  if(f.terms&&!f.terms.checked){setMsg('bk_msg',L('Нужно е да приемете Общите условия.','Please accept the Terms.'));return false;}
+  if(f.terms&&!f.terms.checked){setMsg('bk_msg',L('Нужно е да приемете условията, за да продължите.','Please accept the terms to continue.'));return false;}
   const tok=captchaToken('bk_captcha'); if(CFG.TURNSTILE_SITE_KEY&&!tok){setMsg('bk_msg',t('errCaptcha'));return false;}
   const b=document.getElementById('bk_btn'); b.disabled=true; const old=b.textContent; b.textContent=t('sending'); setMsg('bk_msg','');
   const slotEl=document.querySelector('#bk_slots .achip.on'); const slot=slotEl?slotEl.dataset.slot:'';
@@ -1269,7 +1270,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v566 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v568 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1621,12 +1622,30 @@ async function joinPay(){
 // ---------- ПРАВНА ИНФОРМАЦИЯ ----------
 // кой продава: клубът (събития, членство) и фирмата на ресторанта (AC² Table) — данните ѝ са в админа: Публичен сайт → Общи
 // фирмата на ресторанта: пълните данни от админа; ако ги няма — поне титулярят на сметката
-function restCompany(){ return String(pT('general.rest_company')||'').trim()||String(pT('general.rest_holder')||'').trim(); }
+function restCompany(){ return String(pT('general.rest_company')||'').trim()||(window.AC2_REST?AC2_REST.line(lang):''); }
+// (15.12.2026) Изискване на myPOS: търговецът и какво се плаща се виждат В САМИЯ процес на плащане (не само долу на сайта),
+// а при плащане към AC² Table клиентът вижда само документите на фирмата на ресторанта.
+const REST_DOCS=()=>[['rest-terms',L('Общи условия','Terms')],['rest-refund',L('Политика за отказ и връщане на суми','Cancellation and Refund Policy')],['rest-privacy',L('Политика за поверителност','Privacy Policy')]];
+function restMerchantHtml(e){
+  const R=window.AC2_REST||{}, when=[e.date?fmtD(e.date,true):'',e.time||''].filter(Boolean).join(', ');
+  return `<div class="hint" id="bk_merchant" style="margin:2px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;line-height:1.55;">
+    <b>${L('Търговец','Merchant')}:</b> ${esc(restCompany())}<br>
+    ${L('Ресторант AC² Table','AC² Table restaurant')} — ${esc(R.venue?(lang==='en'?R.venue.en:R.venue.bg):'')} · ${esc(R.email||'')} · ${esc(R.phone||'')}<br>
+    <b>${L('Плащате','You are paying for')}:</b> ${L('куверт (резервация на места) за събитието','cover charge (seat reservation) for the event')} „${esc(evTitle(e))}“${when?' — '+esc(when):''}. ${L('Сумата е посочена по-горе.','The amount is shown above.')}</div>`;
+}
+function restTermsLabel(){ const d=REST_DOCS(), bgn=['Общите условия','Политиката за отказ и връщане на суми','Политиката за поверителност'], a=i=>`<a href="#/legal/${d[i][0]}" target="_blank" rel="noopener">${lang==='bg'?bgn[i]:d[i][1]}</a>`;
+  return L('Прочетох и приемам ','I have read and accept the ')+a(0)+', '+a(1)+L(' и ',' and the ')+a(2)+L(' на „ЕМ ДИ КЕЙ КИЧЪН“ ООД.',' of EM DI KEY KITCHEN OOD.'); }
 function legalCompanies(){
-  const rc=restCompany();
-  return `<div class="hint" style="margin-top:22px;line-height:1.6;"><b>${L('Търговци','Merchants')}</b><br>${L('Събития и членство','Events and membership')}: „Американски колеж Аркус“ АД, ЕИК 104693193, Велико Търново, ул. „Драгоман“ №16${rc?`<br>${L('Ресторант AC² Table','Restaurant AC² Table')}: ${esc(rc)}`:''}</div>`;
+  return `<div class="hint" style="margin-top:22px;line-height:1.6;"><b>${L('Търговец','Merchant')}</b><br>${L('Събития и членство','Events and membership')}: „Американски колеж Аркус“ АД, ЕИК 104693193, Велико Търново, ул. „Драгоман“ №16<br><br><b>${L('Ресторант AC² Table','AC² Table restaurant')}</b> — ${esc(restCompany())}<br>${REST_DOCS().map(d=>`<a href="#/legal/${d[0]}">${d[1]}</a>`).join(' · ')}</div>`;
+}
+function pageRestLegal(kind){
+  const key={'rest-terms':'legal.rest_terms','rest-refund':'legal.rest_refund','rest-privacy':'legal.rest_privacy'}[kind], d=REST_DOCS().find(x=>x[0]===kind);
+  const R=window.AC2_REST||{};
+  return pageHead(L('Ресторант AC² Table','AC² Table restaurant'),d[1],restCompany())+`<div class="wrap legal" style="padding-bottom:80px;"><div class="body">${esc(pT(key))}</div>
+    <div class="hint" style="margin-top:22px;line-height:1.6;"><b>${esc(R.name||'')}</b> · ${esc(R.email||'')} · ${esc(R.phone||'')}<br>${REST_DOCS().filter(x=>x[0]!==kind).map(x=>`<a href="#/legal/${x[0]}">${x[1]}</a>`).join(' · ')}</div></div>`;
 }
 function pageLegal(kind){
+  if(/^rest-(terms|refund|privacy)$/.test(kind||''))return pageRestLegal(kind);
   const map={terms:['legal.terms',t('legal')],privacy:['legal.privacy',t('privacy')],cookies:['legal.cookies',t('cookies')],payments:['legal.payments',L('Плащане, доставка и отказ','Payment, delivery and cancellation')]};
   const m=map[kind]||map.terms;
   let body=pT(m[0]);
