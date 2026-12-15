@@ -190,8 +190,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="legal.js"></script>
-<script src="config.js?v=565"></script>
-<script src="db.js?v=565"></script>
+<script src="config.js?v=566"></script>
+<script src="db.js?v=566"></script>
 <script>
 const MEMBERS=[{id:'founder',t:'Founder'},{id:'founding',t:'Founding Member'},{id:'club',t:'Club Member'},{id:'alumni',t:'Alumni Member'},{id:'corporate',t:'Corporate Member'}];
 const FORMATS=['culture','table','conversation','community','online'];
@@ -1141,7 +1141,7 @@ function hallsSection(){
     ${hr}
     <div style="margin-top:6px;display:flex;gap:10px;align-items:center;"><button class="btn ghost sm" type="button" onclick="hallAdd()">+ Добави зала</button>${draftHalls.length?`<span class="muted" style="font-size:12px;">Общо ${sum} места в ${draftHalls.length} ${draftHalls.length===1?'зала':'зали'}</span>`:''}</div>
     <label style="margin-top:12px;">Деца — цена по възраст (по желание)</label>
-    <p class="muted" style="margin:2px 0 4px;font-size:12px;">Пример: от 0 до 6 г. — 0 € (безплатно); от 7 до 12 г. — 30 €. Дете, по-голямо от най-горната група, плаща като възрастен; дете под най-долната група е безплатно. Всяко дете заема място. Без групи децата не се таксуват (както досега).</p>
+    <p class="muted" style="margin:2px 0 4px;font-size:12px;">Пример: от 0 до 6 г. — 0 € (безплатно); от 7 до 12 г. — 30 €. Дете, по-голямо от най-горната група, плаща като възрастен; дете под най-долната група е безплатно. Всяко дете заема място. Без групи децата плащат пълната цена, като възрастен.</p>
     ${kr}
     <div style="margin-top:6px;"><button class="btn ghost sm" type="button" onclick="kidTierAdd()">+ Добави възрастова група</button></div></div>`;
 }

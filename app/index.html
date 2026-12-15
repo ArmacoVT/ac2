@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=565"></script>
+<script src="../config.js?v=566"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=565"></script>
+<script src="../db.js?v=566"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1282,7 +1282,7 @@ function tierPrice(e,kind){return kind==='online'?(e.price_online||0):kind==='ar
 const evHalls=e=>(e&&e.format==='table'&&Number(e.price)>0&&e.pub&&Array.isArray(e.pub.halls))?e.pub.halls.filter(h=>h&&h.name&&Number(h.price)>0).map(h=>({name:String(h.name),price:Number(h.price),cap:Math.max(0,parseInt(h.cap,10)||0)})):[];
 const evKidTiers=e=>(e&&e.format==='table'&&Number(e.price)>0&&e.pub&&Array.isArray(e.pub.kid_tiers))?e.pub.kid_tiers.map(t=>({from:parseInt(t.from,10)||0,to:parseInt(t.to,10)||0,price:Math.max(0,Number(t.price)||0)})).filter(t=>t.to>=t.from):[];
 // дете: в група → цената ѝ; по-голямо от най-горната група или без избрана възраст → като възрастен; иначе безплатно
-function kidPrice(age,tiers,adult){ if(!tiers.length)return 0; if(age===''||age==null)return adult; const a=parseInt(age,10); if(isNaN(a))return adult; const t=tiers.find(x=>a>=x.from&&a<=x.to); if(t)return t.price; return a>Math.max(...tiers.map(x=>x.to))?adult:0; }
+function kidPrice(age,tiers,adult){ if(!tiers.length)return adult; if(age===''||age==null)return adult; const a=parseInt(age,10); if(isNaN(a))return adult; const t=tiers.find(x=>a>=x.from&&a<=x.to); if(t)return t.price; return a>Math.max(...tiers.map(x=>x.to))?adult:0; }
 const kidTiersText=tiers=>tiers.map(x=>(x.from===x.to?x.from:(x.from+'–'+x.to))+' '+(lang==='bg'?'г.':'y')+' — '+(x.price>0?fmtPrice(x.price):(lang==='bg'?'безплатно':'free'))).join(' · ');
 // цена върху картата на събитието: със зали с различни цени → „от 60 €“
 function priceFrom(e){ const hl=evHalls(e); if(!hl.length)return fmtPrice(e.price); const mn=Math.min(...hl.map(h=>h.price)), mx=Math.max(...hl.map(h=>h.price)); return (mx>mn?(lang==='bg'?'от ':'from '):'')+fmtPrice(mn); }
@@ -1401,7 +1401,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v565 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v566 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1500,11 +1500,11 @@ function restPayOf(r){ const ev=(r&&r.event_id)?EVENTS.find(e=>e.id===r.event_id
 function copyFrom(btn,msg){ try{navigator.clipboard.writeText(btn.dataset.copy||'');toast(msg);}catch(e){} }
 
 // ---------- ДЕЦА (само ресторант): „от тях деца“ + възраст на всяко дете ----------
-// Децата заемат място (влизат в общия брой), но при платена вечеря не се таксуват (детско меню — на място).
+// Децата заемат място (влизат в общия брой), и при платена вечеря без възрастови групи плащат пълната цена.
 const KID_AGES=['0','1','2','3','4','5','6','7','8','9','10','11','12+'];
 function kidsBlock(id,onch,paid,tiers){
   const bg=lang==='bg'; tiers=tiers||[]; const mx=tiers.length?Math.max(...tiers.map(x=>x.to)):0;
-  const hint=tiers.length?((bg?'Цена за деца: ':'Children: ')+kidTiersText(tiers)+'. '+(bg?'Над '+mx+' г. — като възрастен.':'Over '+mx+' — adult price.')):(paid?(bg?'Децата заемат място, но не се таксуват. Ако има детско меню — плаща се на място.':'Children take a seat but are not charged. A children\'s menu, if any, is paid on site.'):(bg?'Децата влизат в общия брой гости.':'Children are included in the total number of guests.'));
+  const hint=tiers.length?((bg?'Цена за деца: ':'Children: ')+kidTiersText(tiers)+'. '+(bg?'Над '+mx+' г. — като възрастен.':'Over '+mx+' — adult price.')):(paid?(bg?'Децата заемат място и плащат пълната цена.':'Children take a seat and pay the full price.'):(bg?'Децата влизат в общия брой гости.':'Children are included in the total number of guests.'));
   return `<div id="${id}" class="kidsbox" data-onch="${onch||''}" data-maxage="${tiers.length?mx:''}" style="margin:6px 0 12px;">
     <div class="qrow" style="padding:8px 0;"><span>${bg?'От тях деца':'Of which children'}${tiers.length?' <small style="color:var(--muted);">· '+(bg?'до '+mx+' г.':'up to '+mx)+'</small>':''}</span><div class="qstep"><button type="button" onclick="kidsQty('${id}',-1)">−</button><b class="kn">0</b><button type="button" onclick="kidsQty('${id}',1)">+</button></div></div>
     <input type="hidden" class="kv" value="0"/>
@@ -1543,7 +1543,7 @@ function updateBuy(id){
   const e=EVENTS.find(x=>x.id===id); if(!e)return;
   const party=(bookTier==='physical')?(parseInt(document.getElementById('bp_'+id)?.value||'1',10)||1):1;
   const kidsN=(bookTier==='physical'&&e.format==='table')?Math.min(kidsCount('bkids_'+id),party-1):0;   // деца (ресторант)
-  // възрастни × цената (на избраната зала, ако има зали) + всяко дете по своята възрастова група (без групи — децата не се таксуват)
+  // възрастни × цената (на избраната зала, ако има зали) + всяко дете по своята възрастова група (без групи — пълната цена)
   const ph=bookTier==='physical'?pickedHall(id):null; const unit=ph?ph.price:tierPrice(e,bookTier);
   const kT=bookTier==='physical'?evKidTiers(e):[]; const kBox=document.getElementById('bkids_'+id); const kAges=kBox?[...kBox.querySelectorAll('[data-kage]')].map(x=>x.value).slice(0,kidsN):[];
   let total=unit*(party-kidsN); for(let i=0;i<kidsN;i++)total+=kidPrice(kAges[i],kT,unit);

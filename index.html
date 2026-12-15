@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=565"></script>
+<script src="config.js?v=566"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=565"></script>
+<script src="db.js?v=566"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1110,7 +1110,7 @@ const evSlots=e=>(e&&e.pub&&Array.isArray(e.pub.slots))?e.pub.slots.filter(s=>s&
 const evHalls=e=>(e&&isDinner(e)&&Number(e.price)>0&&e.pub&&Array.isArray(e.pub.halls))?e.pub.halls.filter(h=>h&&h.name&&Number(h.price)>0).map(h=>({name:String(h.name),price:Number(h.price),cap:Math.max(0,parseInt(h.cap,10)||0)})):[];
 const evKidTiers=e=>(e&&isDinner(e)&&Number(e.price)>0&&e.pub&&Array.isArray(e.pub.kid_tiers))?e.pub.kid_tiers.map(t=>({from:parseInt(t.from,10)||0,to:parseInt(t.to,10)||0,price:Math.max(0,Number(t.price)||0)})).filter(t=>t.to>=t.from):[];
 // дете: в група → цената ѝ; по-голямо от най-горната група или без избрана възраст → като възрастен; иначе безплатно
-function kidPrice(age,tiers,adult){ if(!tiers.length)return 0; if(age===''||age==null)return adult; const a=parseInt(age,10); if(isNaN(a))return adult; const t=tiers.find(x=>a>=x.from&&a<=x.to); if(t)return t.price; return a>Math.max(...tiers.map(x=>x.to))?adult:0; }
+function kidPrice(age,tiers,adult){ if(!tiers.length)return adult; if(age===''||age==null)return adult; const a=parseInt(age,10); if(isNaN(a))return adult; const t=tiers.find(x=>a>=x.from&&a<=x.to); if(t)return t.price; return a>Math.max(...tiers.map(x=>x.to))?adult:0; }
 const money=v=>(Math.round(v*100)/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB')+' '+t('lv');
 const kidTiersText=tiers=>tiers.map(x=>(x.from===x.to?x.from:(x.from+'–'+x.to))+' '+L('г.','y')+' — '+(x.price>0?money(x.price):L('безплатно','free'))).join(' · ');
 let HALLSEATS=null;   // {event_id:{зала:заети}}; null = няма данни (не показваме „остават“)
@@ -1156,7 +1156,7 @@ function bookingBox(e){
 }
 function bkTotal(f){
   kidsLimit('bk_kids',f.party.value);
-  // възрастни × цената (на залата) + всяко дете по своята възрастова група (без групи — децата не се таксуват)
+  // възрастни × цената (на залата) + всяко дете по своята възрастова група (без групи — пълната цена)
   const unit=Number(f.dataset.unit)||0, n0=parseInt(f.party.value,10)||1, kids=Math.min(kidsCount('bk_kids'),n0-1);
   let tiers=[]; try{tiers=JSON.parse(f.dataset.tiers||'[]');}catch(e){}
   const box=document.getElementById('bk_kids'); const ages=box?[...box.querySelectorAll('[data-kage]')].map(x=>x.value).slice(0,kids):[];
@@ -1269,7 +1269,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v565 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v566 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
       dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
@@ -1366,11 +1366,11 @@ function restDoneHtml(d){
 }
 
 // ---------- ДЕЦА (само ресторант): „от тях деца“ + възраст на всяко дете ----------
-// Децата заемат място (влизат в общия брой), но при платена вечеря не се таксуват онлайн (детско меню — на място).
+// Децата заемат място (влизат в общия брой), и при платена вечеря без възрастови групи плащат пълната цена.
 const KID_AGES=['0','1','2','3','4','5','6','7','8','9','10','11','12+'];
 function kidsBlock(id,onch,paid,tiers){
   tiers=tiers||[]; const mx=tiers.length?Math.max(...tiers.map(x=>x.to)):0;
-  const hint=tiers.length?(L('Цена за деца: ','Children: ')+kidTiersText(tiers)+'. '+L('Над '+mx+' г. — като възрастен.','Over '+mx+' — adult price.')):(paid?L('Децата заемат място, но не се таксуват онлайн. Ако има детско меню — плаща се на място.','Children take a seat but are not charged online. A children\'s menu, if any, is paid on site.'):L('Децата влизат в общия брой гости.','Children are included in the total number of guests.'));
+  const hint=tiers.length?(L('Цена за деца: ','Children: ')+kidTiersText(tiers)+'. '+L('Над '+mx+' г. — като възрастен.','Over '+mx+' — adult price.')):(paid?L('Децата заемат място и плащат пълната цена.','Children take a seat and pay the full price.'):L('Децата влизат в общия брой гости.','Children are included in the total number of guests.'));
   return `<div id="${id}" class="kidsbox" data-onch="${esc(onch||'')}" data-maxage="${tiers.length?mx:''}"><label>${L('От тях деца','Of which children')}${tiers.length?' ('+L('до '+mx+' г.','up to '+mx)+')':''}</label>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;"><select class="sel" data-kids style="width:110px;" onchange="kidsDraw('${id}');${onch||''}"><option value="0">0</option></select>
       <span class="hint" style="margin:0;flex:1;min-width:180px;">${hint}</span></div>
