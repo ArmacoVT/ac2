@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=572"></script>
+<script src="../config.js?v=573"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=572"></script>
+<script src="../db.js?v=573"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1429,52 +1429,24 @@ function myposParams(m,email){ const em=String(email||'').trim(); return Object.
 function myposAbandon(m){ try{ if(m&&m.urlCancel)fetch(m.urlCancel,{method:'GET',keepalive:true}).catch(()=>{}); }catch(e){} }
 // Бутон Apple Pay / Google Pay над формата за карта (ако сървърът е издал платежна сесия и устройството го поддържа)
 function myposWallet(boxId,m,onPaid,onFail){
-  // в тестов режим (?cardtest=1) под бутоните излиза ред с диагностика — защо Apple Pay / Google Pay се показва или не
-  const dbg=t=>{ try{ if(!((typeof cardTest==='function'&&cardTest())||(typeof user!=='undefined'&&user&&user.role==='admin')))return; const el=document.getElementById(boxId); if(!el)return; let d=document.getElementById(boxId+'_dbg'); if(!d){ d=document.createElement('div'); d.id=boxId+'_dbg'; d.style.cssText='order:3;font:11px/1.4 monospace;color:#6b6b63;margin:10px 0;word-break:break-word;white-space:pre-wrap;'; el.parentNode.insertBefore(d,el.nextSibling); } d.textContent+=(d.textContent?'\n':'')+t; }catch(e){} };
+  // Apple Pay (iPhone/Safari) или Google Pay — бутон над формата за карта. Ако не може да се създаде — мястото му се скрива.
   try{
-    if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
-    let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v572 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
-    if(!m.sessionToken)return;
-    try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
-      dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
-      window.__ac2Wid=String(inf[0]||''); }catch(e){ dbg('сесия: не се чете ('+(e&&e.message||e)+')'); }
-    // (15.12.2026) ДИАГНОСТИКА + заобикаляне на грешка в SDK-то на myPOS: при потвърждението към Apple то праща MerchantIdentifier="[object Object]"
-    // (вместо идентификатора от сесията). Тук виждаме какво точно тръгва към myPOS и какво се връща; ако идентификаторът от сесията
-    // изглежда като на Apple („merchant.…“), го подаваме правилно. Нищо друго в заявките не се пипа.
-    window.__ac2Dbg=dbg;
-    if(!window.__ac2FetchPatched){ window.__ac2FetchPatched=true; const of=window.fetch;
-      window.fetch=function(u,o){
-        try{ if(typeof u==='string'&&/mypos\.com\/vmp\/checkout/.test(u)&&o&&o.body&&typeof o.body.get==='function'){
-          const b=o.body, meth=String(b.get('IPCMethod')||''); let note='';
-          if(meth==='IPCApplePayDomainSession'){ const mi=String(b.get('MerchantIdentifier')); note=' | MI='+mi.slice(0,30);
-            if(mi==='[object Object]'&&window.__ac2Wid){ b.set('MerchantIdentifier',window.__ac2Wid); note+=' → '+window.__ac2Wid; } }
-          if(meth==='IPCApplePayProcess'){ try{ const tk=JSON.parse(String(b.get('ApplePayToken'))), pm=tk.paymentMethod||{}, pd=tk.paymentData||{};
-            note=' | карта: '+pm.network+'/'+pm.type+' | данни: v='+pd.version+', data='+String(pd.data||'').length+', sig='+String(pd.signature||'').length+', hdr='+Object.keys(pd.header||{}).join('+')+' | ключове: '+Object.keys(tk).join('+'); }catch(e){ note=' | токенът не се чете: '+(e&&e.message||e); } }
-          const D=window.__ac2Dbg; if(D)D('→ '+meth+': '+[...b.keys()].map(k=>k+'('+String(b.get(k)).length+')').join(', ')+note);
-          return of.apply(this,arguments).then(function(r){ try{ r.clone().text().then(function(t){ const D2=window.__ac2Dbg; if(!D2)return;
-            let out=t.replace(/\s+/g,' ').slice(0,260);
-            if(meth==='IPCApplePayDomainSession'){ try{ const j=JSON.parse(t), c=JSON.parse(j.Content||'{}'); out='Status='+j.Status+' | merchantIdentifier='+String(c.merchantIdentifier||'').slice(0,16)+'…('+String(c.merchantIdentifier||'').length+') | domainName='+c.domainName+' | displayName='+c.displayName+' | pspId='+String(c.pspId||'').slice(0,12)+'… (файлът на сайта: C2AE39262A33…) | ключове: '+Object.keys(c).join(','); }catch(e){} }
-            D2('← '+meth+' ['+r.status+']: '+out); }); }catch(e){} return r; });
-        } }catch(e){}
-        return of.apply(this,arguments);
-      }; }
-    const o={isSandbox:!!m.sandbox,merchantName:'AC2 Table',onSuccess:function(){onPaid();},onDecline:function(e){ dbg('decline: '+(function(){try{return JSON.stringify(e);}catch(_){return String(e);}})()); onFail(); }};
-    const hide=e=>{ dbg('бутонът не се създаде: '+(function(){try{return (e&&e.message)||JSON.stringify(e);}catch(_){return String(e);}})()); const el=document.getElementById(boxId); if(el)el.style.display='none'; };
+    if(!window.MyPOSEmbedded||!m.sessionToken)return Promise.resolve();
+    const o={isSandbox:!!m.sandbox,merchantName:'AC2 Table',onSuccess:function(){onPaid();},onDecline:function(){onFail();}};
+    const hide=()=>{ const el=document.getElementById(boxId); if(el)el.style.display='none'; };
     const apple=!!MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE;
     const p=apple?MyPOSEmbedded.createApplePayButton(boxId,m.sessionToken,o):(MyPOSEmbedded.createGooglePayButton?MyPOSEmbedded.createGooglePayButton(boxId,m.sessionToken,o):null);
-    dbg('опит: '+(apple?'Apple Pay':'Google Pay'));
     // (15.12.2026) SDK-то на myPOS слага бутона Apple Pay в рамка с име „IPCIFrame“ — същото име ползва и формата за карта.
     // Ако бутонът е пръв на страницата, формата се зареждаше В НЕГО и го изтриваше. Двойна защита: (1) в кода формата стои ПРЕДИ бутона
     // (на екрана бутонът пак е отгоре — с CSS order), (2) рамката на бутона се преименува.
-    const fix=()=>{ try{ if(!apple)return; const f=document.querySelector('#'+boxId+' iframe'); if(f&&f.id!=='AC2WalletFrame'){ dbg('рамка на бутона: id='+f.id); f.id='AC2WalletFrame'; f.name='AC2WalletFrame'; try{ f.contentWindow.name='AC2WalletFrame'; }catch(_){} dbg('рамката на бутона е преименувана'); } }catch(e){} };
+    const fix=()=>{ try{ if(!apple)return; const f=document.querySelector('#'+boxId+' iframe'); if(f&&f.id!=='AC2WalletFrame'){ f.id='AC2WalletFrame'; f.name='AC2WalletFrame'; try{ f.contentWindow.name='AC2WalletFrame'; }catch(_){} } }catch(e){} };
     fix();
-    if(p&&p.then)return p.then(function(){ fix(); dbg('бутонът е готов'); }).catch(function(e){ fix(); hide(e); }); else if(!p)hide('няма функция');
-  }catch(e){ dbg('грешка: '+(e&&e.message||e)); }
+    if(p&&p.then)return p.then(function(){ fix(); }).catch(function(){ fix(); hide(); }); else if(!p)hide();
+  }catch(e){}
   return Promise.resolve();
 }
 // „платено ли е?“ — сървърът пита myPOS и потвърждава резервацията (нужно след Apple Pay / Google Pay)
-async function myposCheckPaid(m){ try{ const r=await fetch(m.urlCheck,{method:'GET'}); const j=await r.json(); try{ const d=document.getElementById('embeddedButtons_dbg'); if(d&&j&&!j.paid)d.textContent+='\ncheck: '+JSON.stringify(j); }catch(_){} return !!(j&&j.paid); }catch(e){ return false; } }
+async function myposCheckPaid(m){ try{ const r=await fetch(m.urlCheck,{method:'GET'}); const j=await r.json(); return !!(j&&j.paid); }catch(e){ return false; } }
 let _mypos=null;   // текущото плащане: {m, id, paid}
 async function mountMypos(id,m){
   const box=document.getElementById('paybox_'+id), btn=document.getElementById('buybtn_'+id), bg=lang==='bg';
