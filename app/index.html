@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=554"></script>
+<script src="../config.js?v=555"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=554"></script>
+<script src="../db.js?v=555"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1370,7 +1370,17 @@ const pmHint=pm=>pm==='card'?(lang==='bg'?'Плащате сега с карта
 (function(){ try{ const q=new URLSearchParams(location.search).get('cardtest'); if(q==='1')localStorage.setItem('ac2_cardtest','1'); else if(q==='0')localStorage.removeItem('ac2_cardtest'); }catch(e){} })();
 const cardTest=()=>{ try{ return localStorage.getItem('ac2_cardtest')==='1'; }catch(e){ return false; } };
 const restCardOn=()=>{ const g=(typeof PUB!=='undefined'&&PUB&&PUB.general)||{}, on=v=>v===true||v==='true'||v===1; return on(g.rest_card)||cardTest()||(on(g.rest_card_test)&&!!user&&user.role==='admin'); };
-function restPayBlock(id){ const b=restBank(), bg=lang==='bg', card=restCardOn(); return `<div class="pmbox" style="margin:8px 0 10px;"><div style="font-size:13px;color:var(--mid);margin-bottom:6px;">${bg?'Начин на плащане':'Payment method'}</div><div class="selrow" id="pm_${id}" style="margin:0 0 6px;">${card?`<button type="button" class="chip on" data-pm="card" onclick="pmPick(this)">${bg?'Карта':'Card'}</button>`:''}<button type="button" class="chip${card?'':' on'}" data-pm="onsite" onclick="pmPick(this)">${bg?'На място':'At the restaurant'}</button>${b.iban?`<button type="button" class="chip" data-pm="bank" onclick="pmPick(this)">${bg?'Банков превод':'Bank transfer'}</button>`:''}</div><div class="pmhint" style="font-size:12px;color:var(--muted);">${pmHint(card?'card':'onsite')}</div></div>`; }
+// (15.12.2026) Начини на плащане за конкретното събитие: настройката на събитието (по подразбиране — само карта) ∩ общо включените.
+// Ако нищо от избраното не е налично (напр. картата още не е включена общо) → както досега: на място + банков превод.
+function restPayMethods(e){
+  const avail={card:restCardOn(),onsite:true,bank:!!restBank().iban};
+  const set=(e&&e.pub&&Array.isArray(e.pub.pay_methods)&&e.pub.pay_methods.length)?e.pub.pay_methods:['card'];
+  let out=['card','onsite','bank'].filter(m=>set.includes(m)&&avail[m]);
+  if(!out.length)out=['onsite','bank'].filter(m=>avail[m]);
+  return out;
+}
+function restPayBlock(id){ const bg=lang==='bg', e=EVENTS.find(x=>x.id===id), ms=restPayMethods(e), LBL={card:bg?'Карта':'Card',onsite:bg?'На място':'At the restaurant',bank:bg?'Банков превод':'Bank transfer'};
+  return `<div class="pmbox" style="margin:8px 0 10px;"><div style="font-size:13px;color:var(--mid);margin-bottom:6px;">${bg?'Начин на плащане':'Payment method'}</div><div class="selrow" id="pm_${id}" style="margin:0 0 6px;">${ms.map((m,k)=>`<button type="button" class="chip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="pmhint" style="font-size:12px;color:var(--muted);">${pmHint(ms[0])}</div></div>`; }
 // (15.12.2026) Карта през myPOS — формата е ВЪТРЕ в прозореца за билет (Embedded Checkout), както при Stripe.
 // Плащането се потвърждава от сървъра (известие от myPOS → функция mypos-notify); тук само чакаме резервацията да стане платена.
 // SDK-то на myPOS — зарежда се само при плащане с карта в ресторанта (както Stripe.js)

@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=554"></script>
+<script src="config.js?v=555"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=554"></script>
+<script src="db.js?v=555"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1138,7 +1138,7 @@ function bookingBox(e){
       <div><label>${t('seats')}</label><div style="display:flex;align-items:center;gap:14px;">${(isDinner(e)&&unit>0)?`<input name="party" type="number" inputmode="numeric" min="1" max="${maxParty(e)}" value="1" style="width:110px;" oninput="bkTotal(this.form)"/>`:`<select name="party" class="sel" style="width:110px;" onchange="bkTotal(this.form);const b=document.getElementById('bk_big');if(b)b.style.display=this.value==='9+'?'block':'none'">${Array.from({length:bigAllowed(e)?Math.min(8,maxParty(e)):maxParty(e)},(_,i)=>`<option>${i+1}</option>`).join('')}${bigAllowed(e)?`<option value="9+">9+</option>`:''}</select>`}
         ${unit>0?`<span style="font-family:var(--serif);font-size:22px;color:var(--cream);">= <b id="bk_total">${esc(halls.length?money(unit):fmtPrice(e))}</b></span>`:`<span class="hint" style="margin:0">${esc(priceNote(e)||t('free'))}</span>`}</div></div>
       ${isDinner(e)?kidsBlock('bk_kids','bkTotal(this.form)',unit>0,tiers):''}
-      ${restManual(e)?restPayBlock():''}
+      ${restManual(e)?restPayBlock(e):''}
       ${bigAllowed(e)?`<div id="bk_big" class="msg ok" style="display:none;">${L('За групи над 8 души екипът ще се свърже с вас по телефона, за да уточните детайлите.','For groups of more than 8 the team will call you to arrange the details.')}</div>`:''}
       <div><label>${t('name')} *</label><input name="name" required autocomplete="name"/></div>
       <div class="r2"><div><label>${t('email')} *</label><input name="email" type="email" required autocomplete="email"/></div><div><label>${t('phone')} *</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+359 …"/></div></div>
@@ -1148,7 +1148,7 @@ function bookingBox(e){
       <div id="bk_captcha" class="cap"></div>
       <div id="bk_pay" style="display:none;margin:6px 0;"></div>
       <div class="msg" id="bk_msg"></div>
-      <div><button class="btn" type="button" id="bk_btn" onclick="submitTicket(this.form,'${esc(e.id)}')">${restManual(e)?L('Изпрати заявка','Send request'):(unit>0?t('pay'):(evEntry(e)==='rsvp'?L('Запази място','Reserve a seat'):t('reserve')))}</button></div>
+      <div><button class="btn" type="button" id="bk_btn" onclick="submitTicket(this.form,'${esc(e.id)}')">${restManual(e)?pmBtnLabel(restPayMethods(e)[0]):(unit>0?t('pay'):(evEntry(e)==='rsvp'?L('Запази място','Reserve a seat'):t('reserve')))}</button></div>
       ${unit>0&&!restManual(e)?`<div class="hint">${t('cardHint')}</div>`:''}
     </form>`;
   return `<div class="bookbox" id="booking">
@@ -1302,8 +1302,20 @@ window.addEventListener('hashchange',()=>{ if(_myposSite&&!_myposSite.paid){ myp
 const cardTest=()=>{ try{ return localStorage.getItem('ac2_cardtest')==='1'; }catch(e){ return false; } };
 const restCardOn=()=>{ const v=pV('general.rest_card'); return v===true||v==='true'||v===1||cardTest(); };   // (15.12.2026) карта през myPOS — включва се от админа
 const pmCardHint=()=>L('Плащате сега с карта (защитена форма на myPOS). Мястото се потвърждава веднага и билетът идва по имейл.','You pay now by card (secure myPOS form). Your seat is confirmed immediately and the ticket is e-mailed.');
-function pmPick(b){ b.parentNode.querySelectorAll('.achip').forEach(x=>x.classList.toggle('on',x===b)); const h=document.getElementById('bk_pmhint'); if(h)h.textContent=b.dataset.pm==='card'?pmCardHint():b.dataset.pm==='bank'?L('След изпращане ще видите сметката и основанието за превода. Билетът идва по имейл, след като преводът постъпи и екипът потвърди.','After sending you will see the bank details and payment reference. The ticket is e-mailed once the transfer arrives and the team confirms.'):L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.'); }
-function restPayBlock(){ const b=restBank(), card=restCardOn(); return `<div><label>${L('Начин на плащане','Payment method')} *</label><div class="selrow" id="bk_pm" style="margin-bottom:6px;">${card?`<button type="button" class="achip on" data-pm="card" onclick="pmPick(this)">${L('Карта','Card')}</button>`:''}<button type="button" class="achip${card?'':' on'}" data-pm="onsite" onclick="pmPick(this)">${L('На място в ресторанта','At the restaurant')}</button>${b.iban?`<button type="button" class="achip" data-pm="bank" onclick="pmPick(this)">${L('Банков превод','Bank transfer')}</button>`:''}</div><div class="hint" id="bk_pmhint" style="margin:0 0 8px;">${card?pmCardHint():L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.')}</div></div>`; }
+function pmPick(b){ b.parentNode.querySelectorAll('.achip').forEach(x=>x.classList.toggle('on',x===b)); const h=document.getElementById('bk_pmhint'); if(h)h.textContent=pmHintSite(b.dataset.pm); const bt=document.getElementById('bk_btn'); if(bt&&!bt.disabled)bt.textContent=pmBtnLabel(b.dataset.pm); }
+// (15.12.2026) Начини на плащане за конкретното събитие: настройката на събитието (по подразбиране — само карта) ∩ общо включените.
+// Ако нищо от избраното не е налично (напр. картата още не е включена общо) → както досега: на място + банков превод.
+function restPayMethods(e){
+  const avail={card:restCardOn(),onsite:true,bank:!!restBank().iban};
+  const set=(e&&e.pub&&Array.isArray(e.pub.pay_methods)&&e.pub.pay_methods.length)?e.pub.pay_methods:['card'];
+  let out=['card','onsite','bank'].filter(m=>set.includes(m)&&avail[m]);
+  if(!out.length)out=['onsite','bank'].filter(m=>avail[m]);
+  return out;
+}
+const pmHintSite=m=>m==='card'?pmCardHint():m==='bank'?L('След изпращане ще видите сметката и основанието за превода. Билетът идва по имейл, след като преводът постъпи и екипът потвърди.','After sending you will see the bank details and payment reference. The ticket is e-mailed once the transfer arrives and the team confirms.'):L('Екипът ще потвърди заявката и ще получите билет по имейл. Плащате в ресторанта.','The team will confirm your request and e-mail your ticket. You pay at the restaurant.');
+const pmBtnLabel=m=>m==='card'?L('Към плащане с карта','Continue to card payment'):L('Изпрати заявка','Send request');
+function restPayBlock(e){ const ms=restPayMethods(e), LBL={card:L('Карта','Card'),onsite:L('На място в ресторанта','At the restaurant'),bank:L('Банков превод','Bank transfer')};
+  return `<div><label>${L('Начин на плащане','Payment method')} *</label><div class="selrow" id="bk_pm" style="margin-bottom:6px;">${ms.map((m,k)=>`<button type="button" class="achip${k===0?' on':''}" data-pm="${m}" onclick="pmPick(this)">${LBL[m]}</button>`).join('')}</div><div class="hint" id="bk_pmhint" style="margin:0 0 8px;">${pmHintSite(ms[0])}</div></div>`; }
 function restDoneHtml(d){
   const amt=(d.amount/100).toLocaleString(lang==='bg'?'bg-BG':'en-GB',{minimumFractionDigits:2})+' '+t('lv'), code=fmtTicketCode(d.ticket_code), b=restBank();
   const row=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);"><span style="opacity:.7;">${k}</span><b style="text-align:right;word-break:break-all;">${esc(v)}</b></div>`:'';
