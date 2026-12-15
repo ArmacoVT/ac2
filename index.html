@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=563"></script>
+<script src="config.js?v=564"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=563"></script>
+<script src="db.js?v=564"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1269,10 +1269,26 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v563 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v564 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     try{ const inf=String(JSON.parse(atob(m.sessionToken)).info||'').split('-');   // WID-схеми-Apple-Google-валута-сума-държава (по кода на SDK-то)
-      dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length); }catch(e){ dbg('сесия: не се чете ('+(e&&e.message||e)+')'); }
+      dbg('сесия: карти='+inf[1]+' | Apple='+inf[2]+' | Google='+inf[3]+' | '+inf[4]+' '+inf[5]+' | държава='+inf[6]+' | части='+inf.length+' | WID='+String(inf[0]).slice(0,22)+'… ('+String(inf[0]).length+')');
+      window.__ac2Wid=String(inf[0]||''); }catch(e){ dbg('сесия: не се чете ('+(e&&e.message||e)+')'); }
+    // (15.12.2026) ДИАГНОСТИКА + заобикаляне на грешка в SDK-то на myPOS: при потвърждението към Apple то праща MerchantIdentifier="[object Object]"
+    // (вместо идентификатора от сесията). Тук виждаме какво точно тръгва към myPOS и какво се връща; ако идентификаторът от сесията
+    // изглежда като на Apple („merchant.…“), го подаваме правилно. Нищо друго в заявките не се пипа.
+    window.__ac2Dbg=dbg;
+    if(!window.__ac2FetchPatched){ window.__ac2FetchPatched=true; const of=window.fetch;
+      window.fetch=function(u,o){
+        try{ if(typeof u==='string'&&/mypos\.com\/vmp\/checkout/.test(u)&&o&&o.body&&typeof o.body.get==='function'){
+          const b=o.body, meth=String(b.get('IPCMethod')||''); let note='';
+          if(meth==='IPCApplePayDomainSession'){ const mi=String(b.get('MerchantIdentifier')); note=' | MI='+mi.slice(0,30);
+            if(mi==='[object Object]'&&/^merchant\./i.test(window.__ac2Wid||'')){ b.set('MerchantIdentifier',window.__ac2Wid); note+=' → поправен'; } }
+          const D=window.__ac2Dbg; if(D)D('→ '+meth+': '+[...b.keys()].map(k=>k+'('+String(b.get(k)).length+')').join(', ')+note);
+          return of.apply(this,arguments).then(function(r){ try{ r.clone().text().then(function(t){ const D2=window.__ac2Dbg; if(D2)D2('← '+meth+': '+t.replace(/\s+/g,' ').slice(0,260)); }); }catch(e){} return r; });
+        } }catch(e){}
+        return of.apply(this,arguments);
+      }; }
     const o={isSandbox:!!m.sandbox,merchantName:'AC2 Table',onSuccess:function(){onPaid();},onDecline:function(e){ dbg('decline: '+(function(){try{return JSON.stringify(e);}catch(_){return String(e);}})()); onFail(); }};
     const hide=e=>{ dbg('бутонът не се създаде: '+(function(){try{return (e&&e.message)||JSON.stringify(e);}catch(_){return String(e);}})()); const el=document.getElementById(boxId); if(el)el.style.display='none'; };
     const apple=!!MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE;
