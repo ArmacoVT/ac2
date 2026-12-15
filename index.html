@@ -445,7 +445,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="config.js?v=558"></script>
+<script src="config.js?v=559"></script>
 <!-- COMING_SOON (config.js): докато е true, целият публичен сайт е скрит зад landing.html.
      Пълният сайт се вижда само с ac2.bg/?site=1 (за преглед). Правните страници (#/legal/…) остават достъпни. -->
 <script>(function(){try{var c=window.ACAC_CONFIG||{};if(!c.COMING_SOON)return;
@@ -461,7 +461,7 @@ window.addEventListener('hashchange',function(){ if(!legal()) location.replace('
 html.soon body{padding-top:0} html.soon .soonback{display:block}
 .soonback{display:none;padding:18px 0 0;text-align:center;font-family:var(--sans);font-size:14px} .soonback a{color:var(--text)}</style>
 <script src="brand.js"></script>
-<script src="db.js?v=558"></script>
+<script src="db.js?v=559"></script>
 <script src="legal.js"></script>
 <script>
 // ============================================================
@@ -1268,7 +1268,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   try{
     if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
     let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
-    dbg('v558 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    dbg('v559 | token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
     if(!m.sessionToken)return;
     const o={isSandbox:!!m.sandbox,merchantName:'AC2 Table',onSuccess:function(){onPaid();},onDecline:function(e){ dbg('decline: '+(function(){try{return JSON.stringify(e);}catch(_){return String(e);}})()); onFail(); }};
     const hide=e=>{ dbg('бутонът не се създаде: '+(function(){try{return (e&&e.message)||JSON.stringify(e);}catch(_){return String(e);}})()); const el=document.getElementById(boxId); if(el)el.style.display='none'; };
@@ -1285,7 +1285,7 @@ function myposWallet(boxId,m,onPaid,onFail){
   return Promise.resolve();
 }
 // „платено ли е?“ — сървърът пита myPOS и потвърждава резервацията (нужно след Apple Pay / Google Pay)
-async function myposCheckPaid(m){ try{ const r=await fetch(m.urlCheck,{method:'GET'}); const j=await r.json(); return !!(j&&j.paid); }catch(e){ return false; } }
+async function myposCheckPaid(m){ try{ const r=await fetch(m.urlCheck,{method:'GET'}); const j=await r.json(); try{ const d=document.getElementById('embeddedButtons_dbg'); if(d&&j&&!j.paid)d.textContent+='\ncheck: '+JSON.stringify(j); }catch(_){} return !!(j&&j.paid); }catch(e){ return false; } }
 // (15.12.2026) формата на myPOS в страницата на събитието; потвърждението идва от сървъра (билетът — по имейл)
 let _myposSite=null;
 async function mountMyposSite(f,b,m){
