@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=555"></script>
+<script src="../config.js?v=556"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=555"></script>
+<script src="../db.js?v=556"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -1395,13 +1395,20 @@ function myposParams(m){ return { sid:m.sid, ipcLanguage:m.lang||'bg', walletNum
 function myposAbandon(m){ try{ if(m&&m.urlCancel)fetch(m.urlCancel,{method:'GET',keepalive:true}).catch(()=>{}); }catch(e){} }
 // Бутон Apple Pay / Google Pay над формата за карта (ако сървърът е издал платежна сесия и устройството го поддържа)
 function myposWallet(boxId,m,onPaid,onFail){
+  // в тестов режим (?cardtest=1) под бутоните излиза ред с диагностика — защо Apple Pay / Google Pay се показва или не
+  const dbg=t=>{ try{ if(!((typeof cardTest==='function'&&cardTest())||(typeof user!=='undefined'&&user&&user.role==='admin')))return; const el=document.getElementById(boxId); if(!el)return; let d=document.getElementById(boxId+'_dbg'); if(!d){ d=document.createElement('div'); d.id=boxId+'_dbg'; d.style.cssText='font:11px/1.4 monospace;color:#6b6b63;margin:0 0 10px;word-break:break-word;white-space:pre-wrap;'; el.parentNode.insertBefore(d,el.nextSibling); } d.textContent+=(d.textContent?'\n':'')+t; }catch(e){} };
   try{
-    if(!m.sessionToken||!window.MyPOSEmbedded)return;
-    const o={isSandbox:!!m.sandbox,merchantName:'AC2',onSuccess:function(){onPaid();},onDecline:function(){onFail();}};
-    const hide=()=>{ const el=document.getElementById(boxId); if(el)el.style.display='none'; };
-    const p=MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE?MyPOSEmbedded.createApplePayButton(boxId,m.sessionToken,o):(MyPOSEmbedded.createGooglePayButton?MyPOSEmbedded.createGooglePayButton(boxId,m.sessionToken,o):null);
-    if(p&&p.catch)p.catch(hide); else if(!p)hide();
-  }catch(e){}
+    if(!window.MyPOSEmbedded){ dbg('SDK: няма'); return; }
+    let aps=false, can=null; try{ aps=!!window.ApplePaySession; can=aps?ApplePaySession.canMakePayments():null; }catch(e){ can='err '+(e&&e.message||e); }
+    dbg('token: '+(m.sessionToken?'да ('+String(m.sessionToken).length+')':'НЯМА')+' | ApplePaySession: '+aps+' | canMakePayments: '+can+' | SDK.IS_APPLE_PAY_AVAILABLE: '+MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE+' | sandbox: '+!!m.sandbox);
+    if(!m.sessionToken)return;
+    const o={isSandbox:!!m.sandbox,merchantName:'AC2 Table',onSuccess:function(){onPaid();},onDecline:function(e){ dbg('decline: '+(function(){try{return JSON.stringify(e);}catch(_){return String(e);}})()); onFail(); }};
+    const hide=e=>{ dbg('бутонът не се създаде: '+(function(){try{return (e&&e.message)||JSON.stringify(e);}catch(_){return String(e);}})()); const el=document.getElementById(boxId); if(el)el.style.display='none'; };
+    const apple=!!MyPOSEmbedded.IS_APPLE_PAY_AVAILABLE;
+    const p=apple?MyPOSEmbedded.createApplePayButton(boxId,m.sessionToken,o):(MyPOSEmbedded.createGooglePayButton?MyPOSEmbedded.createGooglePayButton(boxId,m.sessionToken,o):null);
+    dbg('опит: '+(apple?'Apple Pay':'Google Pay'));
+    if(p&&p.then)p.then(function(){ dbg('бутонът е готов'); }).catch(hide); else if(!p)hide('няма функция');
+  }catch(e){ dbg('грешка: '+(e&&e.message||e)); }
 }
 // „платено ли е?“ — сървърът пита myPOS и потвърждава резервацията (нужно след Apple Pay / Google Pay)
 async function myposCheckPaid(m){ try{ const r=await fetch(m.urlCheck,{method:'GET'}); const j=await r.json(); return !!(j&&j.paid); }catch(e){ return false; } }
