@@ -583,9 +583,9 @@
 <script src="../vendor/jsqr.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <!-- Stripe.js се зарежда едва при плащане (loadStripeJs) — иначе блокира показването на приложението -->
-<script src="../config.js?v=573"></script>
+<script src="../config.js?v=575"></script>
 <script src="../brand.js"></script>
-<script src="../db.js?v=573"></script>
+<script src="../db.js?v=575"></script>
 <script src="../legal.js"></script>
 <script>
 const T={
@@ -2228,8 +2228,19 @@ async function submitApp(nominate){
     toast(r.error.message);return;
   }
   hap('success');
-  toast(lang==='bg'?'Благодарим! Кандидатурата е изпратена.':'Thank you! Your application was sent.');
-  setTimeout(()=>{location.hash='';route();},900);
+  // (18.12.2026) Ясно потвърждение на целия екран — стои, докато човекът сам не продължи (преди: кратко съобщение и връщане на входа)
+  { const bg=lang==='bg';
+    const h=nominate?(bg?'Предложението е получено':'Proposal received'):(bg?'Кандидатурата е получена':'Application received');
+    const p=nominate?(bg?'Благодарим! Екипът ще разгледа предложението.':'Thank you! The team will review the proposal.'):(bg?'Благодарим! Ще се свържем с вас на':'Thank you! We will contact you at');
+    const next=nominate?"go('profile')":"location.hash='';route()";
+    app.innerHTML=`<div class="page" style="text-align:center;padding:72px 24px 40px;">
+      <div style="width:72px;height:72px;border-radius:50%;margin:0 auto 22px;display:flex;align-items:center;justify-content:center;background:var(--gold);color:#fff;font-size:36px;line-height:1;">✓</div>
+      <h2 style="font-family:var(--serif);font-style:italic;font-weight:500;font-size:26px;margin:0 0 12px;">${h}</h2>
+      <p style="color:var(--mid);font-size:15px;line-height:1.6;margin:0 auto 6px;max-width:340px;">${p}${nominate?'':`<br><b style="color:var(--text);word-break:break-all;">${esc(email)}</b>`}</p>
+      ${nominate?'':`<p style="color:var(--muted);font-size:13px;line-height:1.55;margin:10px auto 0;max-width:340px;">${bg?'Не е нужно да изпращате отново. Ако не получите отговор до няколко дни, пишете ни на welcome@ac2.bg.':'There is no need to send it again. If you do not hear from us within a few days, write to welcome@ac2.bg.'}</p>`}
+      <button class="btn" style="margin-top:28px;" onclick="${next}">${nominate?(bg?'Към профила':'Back to profile'):(bg?'Към началото':'Back to start')}</button></div>`;
+    window.scrollTo(0,0);
+  }
 }
 // фирмени профили (корпоративно членство)
 let COMPANY=null;

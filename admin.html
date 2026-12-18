@@ -190,8 +190,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="legal.js"></script>
-<script src="config.js?v=573"></script>
-<script src="db.js?v=573"></script>
+<script src="config.js?v=575"></script>
+<script src="db.js?v=575"></script>
 <script>
 const MEMBERS=[{id:'founder',t:'Founder'},{id:'founding',t:'Founding Member'},{id:'club',t:'Club Member'},{id:'alumni',t:'Alumni Member'},{id:'corporate',t:'Corporate Member'}];
 const FORMATS=['culture','table','conversation','community','online'];
@@ -2428,7 +2428,7 @@ async function delAnn(id){
 function auditView(){
   if(AUDIT===null)return `<h2>Журнал</h2><p class="empty">Зареждане…</p>`;
   if(!AUDIT.length)return `<h2>Журнал на действията</h2><p class="empty">Все още няма записи.</p>`;
-  const AL={reservation_confirmed:'потвърди резервация',reservation_declined:'отказа резервация',application_approved:'одобри кандидатура',membership_code_resent:'изпрати отново код за плащане',application_declined:'отказа кандидатура',member_deleted:'изтри член',reservation_paid:'отбеляза плащане (ресторант)',company_member_added:'добави профил към фирма',company_name_set:'записа име на фирма',card_issued:'отбеляза изработена карта',card_unmarked:'махна отметка за карта',company_member_removed:'откачи профил от фирма',member_renewed:'поднови членство',membership_changed:'смени членство',phone_set:'смени телефон',phone_requested:'поиска нов телефон',member_invited:'покани член',member_reinvited:'изпрати поканата пак',announcement_posted:'публикува новина',event_deleted:'изтри събитие'};
+  const AL={reservation_confirmed:'потвърди резервация',reservation_declined:'отказа резервация',application_approved:'одобри кандидатура',application_deleted:'изтри кандидатура',membership_code_resent:'изпрати отново код за плащане',application_declined:'отказа кандидатура',member_deleted:'изтри член',reservation_paid:'отбеляза плащане (ресторант)',company_member_added:'добави профил към фирма',company_name_set:'записа име на фирма',card_issued:'отбеляза изработена карта',card_unmarked:'махна отметка за карта',company_member_removed:'откачи профил от фирма',member_renewed:'поднови членство',membership_changed:'смени членство',phone_set:'смени телефон',phone_requested:'поиска нов телефон',member_invited:'покани член',member_reinvited:'изпрати поканата пак',announcement_posted:'публикува новина',event_deleted:'изтри събитие'};
   // групиране по седмица (понеделник–неделя) или по месец; последният период е отворен, останалите — сгънати
   const MON=['януари','февруари','март','април','май','юни','юли','август','септември','октомври','ноември','декември'];
   const d2=n=>String(n).padStart(2,'0');
@@ -2982,8 +2982,11 @@ async function setApp(id,status){
 }
 async function delApp(id){
   if(!confirm('Да изтрия ли тази кандидатура?'))return;
+  const a0=(APPS||[]).find(x=>x.id===id)||{};   // данните за журнала — преди да изчезне от списъка
   const r=await DB.deleteApplication(id);
   if(r&&r.error){alert('Грешка: '+r.error.message);return;}
+  // (18.12.2026) изтриването е окончателно → остава следа в журнала: кой, кога, чия кандидатура
+  try{ await DB.logAudit('application_deleted',[a0.name,a0.email].filter(Boolean).join(' · ')||id,[memName(a0.membership||''),a0.type==='nomination'?'предложение':'',a0.status||'new',a0.created_at?('подадена '+new Date(a0.created_at).toLocaleDateString('bg-BG')):''].filter(Boolean).join(' · ')); }catch(e){}
   APPS=(APPS||[]).filter(x=>x.id!==id);
   const c=document.getElementById('appcard_'+id);if(c)c.remove();
   toast('Изтрита');
